@@ -174,7 +174,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 
 /* -------------------------------------------------------------------- *
- * Quiet Floating Header
+ * Crisp Sticky Navbar
  * -------------------------------------------------------------------- */
 .topbar {
   position: sticky;
@@ -184,10 +184,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 20px;
-  padding: 24px 48px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--void) 92%, transparent) 62%, transparent);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  padding: 16px 48px;
+  background: var(--void);
+  border-bottom: 1px solid var(--line);
 }
 
 .topbar-left { display: flex; align-items: center; justify-self: start; }
@@ -218,8 +217,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   padding: 5px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--surface) 86%, transparent);
-  backdrop-filter: blur(20px);
+  background: var(--surface);
 }
 .nav-tab {
   display: inline-flex;
@@ -269,7 +267,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 /* Theme Popover */
 .popover {
   position: fixed;
-  top: 76px;
+  top: 88px;
   right: 48px;
   z-index: 60;
   width: 276px;
