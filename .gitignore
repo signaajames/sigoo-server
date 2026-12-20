@@ -1,0 +1,42 @@
+# Python & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Downloaded models & runtime state (fetched on-demand from the Models UI or CLI)
+model/
+model-1.7b/
+model-kokoro-zh/
+model-nllb-600m/
+model-t5-small/
+models/
+settings.json
+settings.json.tmp
+*.log
+
+# Native builds & vendored libraries
+build/
+vendor/
+
+# Legacy / local scratch directories
+dist/
+originals/
+kokoro-zh-test/
+qa/
+benchmarks/
+dashboard.html
+shared-web/
+kaldi-web/
+translation-web/
+generate.py
+generate_voices.py
+requirements.lock.txt
+
+# OS & editors
+.DS_Store
+*.swp
+.idea/
+.vscode/

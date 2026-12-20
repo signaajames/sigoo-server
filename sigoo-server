@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+PY="$ROOT/.venv/bin/python"
+UNIT_NAME="sigoo-server.service"
+UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+UNIT_PATH="$UNIT_DIR/$UNIT_NAME"
+
+if [[ ! -x "$PY" ]]; then
+  PY="$(command -v python3 || true)"
+fi
+
+usage() {
+  cat <<EOF
+Sigoo Server CLI
+
+Usage: ./sigoo-server <command> [args]
+
+Commands:
+  start [--port 1111] [--host 0.0.0.0]   Run the server in the foreground
+  stop                                   Stop the systemd user service
+  restart                                Restart the systemd user service
+  status                                 Show service status, URLs, and models
+  logs                                   Follow systemd service logs
+  install-service [--port 1111]          Install, enable, and start systemd user service
+  uninstall-service                      Stop and remove systemd user service
+  doctor                                 Check hardware, tools, and model readiness
+  download <kokoro|nllb|kaldi_model|kaldi_engine|all>
+                                         Download/build components from the CLI
+EOF
+}
+
+cmd="${1:-help}"
+shift || true
+
+case "$cmd" in
+  start)
+    exec "$PY" "$ROOT/server.py" "$@"
+    ;;
+
+  install-service)
+    PORT=1111
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --port) PORT="${2:?missing port}"; shift 2 ;;
+        *) echo "Unknown flag: $1" >&2; exit 1 ;;
+      esac
+    done
+    mkdir -p "$UNIT_DIR"
+    # Migrate cleanly off legacy qwen-tts.service if present
+    if systemctl --user is-active --quiet qwen-tts.service 2>/dev/null || systemctl --user is-enabled --quiet qwen-tts.service 2>/dev/null; then
+      echo "Disabling legacy qwen-tts.service..."
+      systemctl --user disable --now qwen-tts.service || true
+    fi
+    cat > "$UNIT_PATH" <<EOF
+[Unit]
+Description=Sigoo Server (Speech, Pronunciation & Translation)
+After=network.target
+
+[Service]
+WorkingDirectory=$ROOT
+ExecStart=$ROOT/.venv/bin/python $ROOT/server.py --port $PORT
+Restart=on-failure
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target
+EOF
+    systemctl --user daemon-reload
+    systemctl --user enable --now "$UNIT_NAME"
+    echo "Installed and started $UNIT_NAME (port $PORT)."
+    if command -v loginctl >/dev/null 2>&1; then
+      LINGER="$(loginctl show-user "$USER" -p Linger --value 2>/dev/null || true)"
+      if [[ "$LINGER" != "yes" ]]; then
+        echo "Tip: run 'loginctl enable-linger \"$USER\"' to start Sigoo Server automatically at boot before login."
+      fi
+    fi
+    ;;
+
+  uninstall-service)
+    systemctl --user disable --now "$UNIT_NAME" 2>/dev/null || true
+    rm -f "$UNIT_PATH"
+    systemctl --user daemon-reload
+    echo "Removed $UNIT_NAME."
+    ;;
+
+  stop)
+    systemctl --user stop "$UNIT_NAME"
+    echo "Stopped $UNIT_NAME."
+    ;;
+
+  restart)
+    systemctl --user restart "$UNIT_NAME"
+    echo "Restarted $UNIT_NAME."
+    ;;
+
+  logs)
+    exec journalctl --user -u "$UNIT_NAME" -f
+    ;;
+
+  status|doctor)
+    "$PY" - "$ROOT" <<'PYEOF'
+import sys
+from pathlib import Path
+root = Path(sys.argv[1])
+sys.path.insert(0, str(root))
+from live_events import EventHub
+from model_manager import ModelManager
+from system_info import collect_system_info
+
+info = collect_system_info(root)
+mgr = ModelManager(EventHub(), root)
+comps = mgr.components()
+
+print("Sigoo Server Diagnostics")
+print("========================")
+print(f"OS:       {info['platform']['os']} ({info['platform']['arch']})")
+print(f"Python:   {info['python']['version']} ({'venv' if info['python']['in_venv'] else 'system'})")
+gpu = info['hardware']['gpu']
+vram = f" ({gpu['vram_total_bytes'] / 1024**3:.1f} GB VRAM)" if gpu['vram_total_bytes'] else ""
+print(f"Compute:  {gpu['name']}{vram}")
+print(f"Disk:     {info['hardware']['disk_free_bytes'] / 1024**3:.1f} GB free")
+tools = info['tools']
+print("Tools:    " + "  ".join(f"{k}:{'ok' if v else 'missing'}" for k, v in tools.items()))
+svc = info['service']
+if svc['installed']:
+    print(f"Service:  {svc['unit']} (active={svc['active']}, enabled={svc['enabled']})")
+else:
+    print("Service:  not installed")
+net = info['network']
+print(f"Local:    http://localhost:1111")
+if net['lan_urls']:
+    print(f"LAN:      " + ", ".join(f"{u}:1111" if ':1111' not in u else u for u in net['lan_urls']))
+print("\nComponents:")
+for c in comps:
+    mark = "✓" if c['installed'] else "○"
+    b = c['disk_bytes'] if c['installed'] else c['estimated_bytes']
+    prefix = "" if c['installed'] else "~"
+    size = f"{prefix}{b / 1024**2:.0f} MB" if b >= 1024**2 else f"{prefix}{max(1, b // 1024)} KB"
+    print(f"  {mark} {c['id']:13s} {c['name']:26s} {size:>9s}  {c['details']}")
+PYEOF
+    ;;
+
+  download)
+    TARGET="${1:-}"
+    if [[ -z "$TARGET" ]]; then
+      echo "Specify one of: kokoro, nllb, kaldi_model, kaldi_engine, all" >&2
+      exit 1
+    fi
+    "$PY" - "$ROOT" "$TARGET" <<'PYEOF'
+import sys, time
+from pathlib import Path
+root, target = Path(sys.argv[1]), sys.argv[2]
+sys.path.insert(0, str(root))
+from live_events import EventHub
+from model_manager import ModelManager
+
+hub = EventHub()
+orig_pub = hub.publish
+def printing_pub(message='', **kw):
+    if message:
+        print(f"[{kw.get('component_id', kw.get('source', 'setup'))}] {message}", flush=True)
+    return orig_pub(message, **kw)
+hub.publish = printing_pub
+
+mgr = ModelManager(hub, root)
+targets = ['kokoro', 'nllb', 'kaldi_model'] if target == 'all' else [target]
+for cid in targets:
+    mgr.start_install(cid)
+    while True:
+        comp = mgr.get_component(cid)
+        st = comp['task']['state']
+        if st in ('completed', 'failed', 'cancelled'):
+            if st != 'completed':
+                sys.exit(f"{cid} {st}: {comp['task'].get('error') or ''}")
+            break
+        time.sleep(0.5)
+print("Done.")
+PYEOF
+    ;;
+
+  help|-h|--help)
+    usage
+    ;;
+
+  *)
+    echo "Unknown command: $cmd" >&2
+    usage
+    exit 1
+    ;;
+esac
