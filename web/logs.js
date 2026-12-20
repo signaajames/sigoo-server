@@ -1,29 +1,27 @@
-/* Collapsible live SSE log dock for Sigoo Server. */
+/* Floating pill + pitch-black live SSE logs drawer for Sigoo Server. */
 'use strict';
 
 (() => {
-  const STORAGE_KEY = 'sigoo-server-logs';
-  let prefs = { collapsed: true, source: 'all', height: 210 };
+  const STORAGE_KEY = 'sigoo-server-logs-v2';
+  let prefs = { open: false, source: 'all', height: 240 };
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
     if (saved && typeof saved === 'object') prefs = { ...prefs, ...saved };
   } catch {}
-  const savePrefs = () => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs)); } catch {}
-  };
+  const savePrefs = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs)); } catch {} };
 
+  const fab = document.getElementById('logs-fab');
+  const fabDot = document.getElementById('logs-fab-dot');
   const dock = document.getElementById('logs-dock');
-  if (!dock) return;
-  const bar = document.getElementById('logs-bar');
+  if (!dock || !fab) return;
   const resize = document.getElementById('logs-resize');
   const conn = document.getElementById('logs-conn');
-  const preview = document.getElementById('logs-preview');
   const filter = document.getElementById('logs-filter');
   const search = document.getElementById('logs-search');
   const pauseBtn = document.getElementById('logs-pause');
   const clearBtn = document.getElementById('logs-clear');
   const saveBtn = document.getElementById('logs-save');
-  const toggleBtn = document.getElementById('logs-toggle');
+  const closeBtn = document.getElementById('logs-toggle');
   const body = document.getElementById('logs-body');
 
   if (['all', 'kokoro', 'kaldi', 'translation', 'setup', 'server'].includes(prefs.source)) {
@@ -31,54 +29,43 @@
   }
 
   function applyHeight(h) {
-    const clamped = Math.round(Math.max(100, Math.min(window.innerHeight * 0.6, h)));
+    const clamped = Math.round(Math.max(120, Math.min(window.innerHeight * 0.6, h)));
     body.style.height = `${clamped}px`;
     prefs.height = clamped;
-    updateDockSpace();
   }
 
-  function updateDockSpace() {
-    const open = !dock.classList.contains('collapsed');
-    const total = open ? 36 + (prefs.height || 210) : 36;
-    document.documentElement.style.setProperty('--dock-height', `${total}px`);
-  }
-
-  function setCollapsed(collapsed) {
-    dock.classList.toggle('collapsed', collapsed);
-    toggleBtn.textContent = collapsed ? 'Expand' : 'Hide';
-    toggleBtn.setAttribute('aria-expanded', String(!collapsed));
-    prefs.collapsed = collapsed;
-    updateDockSpace();
+  function setOpen(open) {
+    dock.classList.toggle('collapsed', !open);
+    fab.hidden = open;
+    fab.setAttribute('aria-expanded', String(open));
+    prefs.open = open;
     savePrefs();
-    if (!collapsed) body.scrollTop = body.scrollHeight;
+    if (open) body.scrollTop = body.scrollHeight;
   }
 
-  applyHeight(prefs.height || 210);
-  setCollapsed(prefs.collapsed !== false);
+  applyHeight(prefs.height || 240);
+  setOpen(Boolean(prefs.open));
 
-  let resizeStart = null;
+  let drag = null;
   resize.addEventListener('pointerdown', e => {
-    resizeStart = { y: e.clientY, h: body.getBoundingClientRect().height };
+    drag = { y: e.clientY, h: body.getBoundingClientRect().height };
     resize.setPointerCapture(e.pointerId);
   });
   resize.addEventListener('pointermove', e => {
-    if (resizeStart) applyHeight(resizeStart.h + resizeStart.y - e.clientY);
+    if (drag) applyHeight(drag.h + drag.y - e.clientY);
   });
-  resize.addEventListener('pointerup', () => { resizeStart = null; savePrefs(); });
-  resize.addEventListener('pointercancel', () => { resizeStart = null; });
+  resize.addEventListener('pointerup', () => { drag = null; savePrefs(); });
+  resize.addEventListener('pointercancel', () => { drag = null; });
 
-  bar.addEventListener('click', e => {
-    if (e.target.closest('.logs-controls')) return;
-    setCollapsed(!dock.classList.contains('collapsed'));
-  });
-  toggleBtn.addEventListener('click', () => setCollapsed(!dock.classList.contains('collapsed')));
+  fab.addEventListener('click', () => setOpen(true));
+  closeBtn.addEventListener('click', () => setOpen(false));
 
   window.addEventListener('keydown', e => {
     if (e.key === '`' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       e.preventDefault();
-      setCollapsed(!dock.classList.contains('collapsed'));
+      setOpen(dock.classList.contains('collapsed'));
     }
   });
 
@@ -110,9 +97,8 @@
 
   function render() {
     const follow = body.scrollHeight - body.scrollTop - body.clientHeight < 50;
-    const list = filteredEvents();
     const frag = document.createDocumentFragment();
-    for (const ev of list) {
+    for (const ev of filteredEvents()) {
       const row = document.createElement('div');
       row.className = 'log-line';
       row.dataset.level = ev.level || 'INFO';
@@ -139,7 +125,6 @@
     lastId = ev.id;
     events.push(ev);
     if (events.length > 500) events = events.slice(-500);
-    preview.textContent = `${ev.source}: ${ev.message}`;
     if (!paused) scheduleRender();
     if (ev.type === 'job') window.dispatchEvent(new CustomEvent('sigoo-job', { detail: ev }));
     if (ev.type === 'setup') window.dispatchEvent(new CustomEvent('sigoo-setup', { detail: ev }));
@@ -149,19 +134,19 @@
   stream.onopen = () => {
     conn.textContent = 'live';
     conn.classList.add('live');
+    fabDot.classList.add('live');
   };
   stream.onerror = () => {
     conn.textContent = 'reconnecting…';
     conn.classList.remove('live');
+    fabDot.classList.remove('live');
   };
   stream.addEventListener('log', receive);
   stream.addEventListener('job', receive);
   stream.addEventListener('setup', receive);
   stream.addEventListener('gap', () => { conn.textContent = 'live · trimmed'; });
   stream.addEventListener('reset', () => {
-    lastId = 0;
-    clearedAt = 0;
-    events = [];
+    lastId = 0; clearedAt = 0; events = [];
     conn.textContent = 'reconnected';
     render();
   });
@@ -171,15 +156,8 @@
     pauseBtn.textContent = paused ? 'Resume' : 'Pause';
     if (!paused) render();
   });
-  clearBtn.addEventListener('click', () => {
-    clearedAt = lastId;
-    render();
-  });
-  filter.addEventListener('change', () => {
-    prefs.source = filter.value;
-    savePrefs();
-    render();
-  });
+  clearBtn.addEventListener('click', () => { clearedAt = lastId; render(); });
+  filter.addEventListener('change', () => { prefs.source = filter.value; savePrefs(); render(); });
   search.addEventListener('input', () => render());
   saveBtn.addEventListener('click', () => {
     const content = filteredEvents()
@@ -187,9 +165,7 @@
       .join('\n');
     const url = URL.createObjectURL(new Blob([content], { type: 'text/plain' }));
     const a = document.createElement('a');
-    a.href = url;
-    a.download = 'sigoo-server.log';
-    a.click();
+    a.href = url; a.download = 'sigoo-server.log'; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 
@@ -197,7 +173,7 @@
   window.SigooLogs = {
     open: (source) => {
       if (source) { filter.value = source; prefs.source = source; savePrefs(); render(); }
-      setCollapsed(false);
+      setOpen(true);
     },
   };
 })();

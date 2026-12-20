@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/banner.svg" alt="Sigoo Server" width="100%" />
+</p>
+
 # Sigoo Server
 
 The local companion server for **[Sigoo](https://github.com/signaajames/sigoo)** — providing fast, private Chinese & English speech synthesis, Mandarin pronunciation analysis & voice search, and offline neural translation on your PC or trusted LAN.

@@ -228,10 +228,10 @@
         canvas.height = Math.round(height * dpr);
       }
       const style = getComputedStyle(document.documentElement);
-      const accent = style.getPropertyValue('--accent').trim() || '#fafafa';
-      const muted = style.getPropertyValue('--muted').trim() || '#828282';
-      const line = style.getPropertyValue('--border-strong').trim() || '#323232';
-      const recording = style.getPropertyValue('--recording').trim() || '#e88990';
+      const accent = style.getPropertyValue('--accent').trim() || '#ffffff';
+      const muted = style.getPropertyValue('--muted').trim() || '#686870';
+      const line = style.getPropertyValue('--line-strong').trim() || 'rgba(255,255,255,0.14)';
+      const recording = style.getPropertyValue('--recording').trim() || '#f27480';
 
       const ctx = canvas.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
