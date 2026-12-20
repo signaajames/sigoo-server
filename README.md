@@ -38,7 +38,7 @@ cd sigoo-server
 
 1. Open **`http://localhost:1111`** in your browser.
 2. Open the **Models** tab and click **Download** on **Kokoro-82M**, **NLLB-200**, and/or **Kaldi Mandarin**.
-3. Copy your **Local** (`http://localhost:1111`) or **LAN** (`http://<your-lan-ip>:1111`) URL from the **Overview** tab (or scan the built-in QR code on another device).
+3. Copy your **Local** (`http://localhost:1111`) or **Network** (`http://<your-lan-ip>:1111`) URL from the **Overview** tab.
 4. In Sigoo, open **Settings → Speech → Server URL**, paste the URL, and you're connected.
 
 ---
@@ -70,7 +70,7 @@ loginctl enable-linger "$USER"
 
 The dashboard is a single-page offline web app served directly by FastAPI (no external CDNs or internet required after models are downloaded):
 
-- **Overview (`/`)** — Copyable Local & LAN URLs, LAN QR code, one-click Sigoo Self-Test, live status & VRAM/RAM cards for all 3 engines, host hardware diagnostics, and ready-to-copy cURL snippets.
+- **Overview (`/`)** — Copyable Local & Network URLs, one-click connection self-test, live status & memory readout for all 3 engines, and host hardware summary.
 - **Models (`/models`)** — One-click Download, Build, Cancel, Verify, and Remove for every model/engine with live progress bars, plus unified Idle Auto-Unload settings (`5m`, `15m`, `30m`, `1h`, `Never`, or custom).
 - **Speech (`/kokoro`)** — Searchable voice browser with family filters and favorites (highlighting Sigoo's default `zf_001`), quick Mandarin/mixed test phrases, speed & format controls (`MP3`, `FLAC`, `WAV`), click-to-seek waveform player, and reusable activity history.
 - **Pronunciation (`/kaldi`)** — Practice phrases with tone-colored pinyin & reference audio, **Voice Search (Transcribe)** test mode, **Custom Phones** scoring, live microphone waveform (`Space` to record), drag-and-drop audio upload, syllable GOP feedback cards, and downloadable ZIP/matrix inspector.

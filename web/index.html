@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#000000">
   <meta name="application-name" content="Sigoo Speech Server">
-  <title>Sigoo Server · Local AI Runtime</title>
-  <link rel="stylesheet" href="/web/styles.css?v=3">
-  <script defer src="/web/effects.js?v=3"></script>
-  <script defer src="/web/logs.js?v=3"></script>
-  <script defer src="/web/app.js?v=3"></script>
+  <title>Sigoo Server</title>
+  <link rel="stylesheet" href="/web/styles.css?v=4">
+  <script defer src="/web/effects.js?v=4"></script>
+  <script defer src="/web/logs.js?v=4"></script>
+  <script defer src="/web/app.js?v=4"></script>
 </head>
 <body>
   <div class="dot-backdrop" aria-hidden="true"></div>
 
-  <!-- Minimal Floating Navigation Header -->
+  <!-- Minimal Floating Navigation -->
   <header class="topbar">
     <div class="topbar-left">
       <a class="brand" href="/" data-route="overview">
@@ -27,7 +27,7 @@
           </svg>
         </span>
         <span>Sigoo</span>
-        <span id="server-dot" class="brand-dot" title="Server connection status"></span>
+        <span id="server-dot" class="brand-dot" title="Server status"></span>
       </a>
     </div>
 
@@ -81,7 +81,7 @@
     </div>
   </div>
 
-  <!-- Spacious Main Canvas -->
+  <!-- Main Workspace -->
   <main class="shell">
     <div id="offline-banner" class="banner danger" role="alert" hidden>
       <span>Cannot reach Sigoo Server. Check that the local service is running.</span>
@@ -89,26 +89,22 @@
     </div>
 
     <!-- ================================================================ -->
-    <!-- 01 / OVERVIEW                                                    -->
+    <!-- OVERVIEW                                                         -->
     <!-- ================================================================ -->
     <section id="view-overview" class="view" aria-labelledby="ov-title">
-      <div class="hero-stage dot-surface ticks">
+      <div class="hero-stage dot-surface">
         <canvas id="ov-ripple" class="dot-ripple-canvas" aria-hidden="true"></canvas>
 
         <div class="hero-top">
           <div>
-            <div class="index-tag">
-              <span>01 / Overview</span>
-              <span id="server-status-label" class="pill"><i></i><span>Connecting</span></span>
-            </div>
+            <span id="server-status-label" class="pill" style="margin-bottom:18px"><i></i><span>Connecting</span></span>
             <h1 id="ov-title" class="hero-title">Sigoo Server</h1>
             <p id="ov-copy" class="hero-sub">
-              Private local speech synthesis, Mandarin pronunciation scoring, and offline translation — ready for your desktop or LAN.
+              Local speech synthesis, Mandarin pronunciation scoring, and offline translation — running privately on your device.
             </p>
             <div class="hero-actions">
-              <button type="button" id="ov-selftest-btn" class="btn btn-primary btn-lg">Run Self-Test</button>
-              <button type="button" class="btn btn-lg" data-route="models">Models &amp; Setup</button>
-              <button type="button" id="ov-qr-btn" class="btn btn-ghost btn-lg">LAN QR</button>
+              <button type="button" id="ov-selftest-btn" class="btn btn-primary btn-lg">Test Connection</button>
+              <button type="button" class="btn btn-lg" data-route="models">Manage Models</button>
             </div>
           </div>
 
@@ -120,14 +116,14 @@
         <div class="endpoint-strip">
           <div class="endpoint-tile">
             <div class="endpoint-tile-copy">
-              <div class="endpoint-tile-label">Same Machine · Desktop &amp; Mic</div>
+              <div class="endpoint-tile-label">Local address</div>
               <div id="ov-local-url" class="endpoint-tile-url">http://localhost:1111</div>
             </div>
             <button type="button" class="btn btn-sm" data-copy-text="ov-local-url">Copy</button>
           </div>
           <div class="endpoint-tile">
             <div class="endpoint-tile-copy">
-              <div class="endpoint-tile-label">Trusted Network · Wi-Fi / LAN</div>
+              <div class="endpoint-tile-label">Network address</div>
               <div id="ov-lan-url" class="endpoint-tile-url">Detecting…</div>
             </div>
             <button type="button" id="ov-copy-lan" class="btn btn-sm" data-copy-text="ov-lan-url">Copy</button>
@@ -135,31 +131,31 @@
         </div>
 
         <div class="connect-hint">
-          <span>Connect in Sigoo: <code>Settings → Speech → Server URL</code></span>
-          <span id="ov-uptime" class="mono">—</span>
+          <span>Paste either address into <strong>Sigoo → Settings → Speech → Server URL</strong></span>
+          <span id="ov-uptime">—</span>
         </div>
       </div>
 
-      <!-- 3-Column Open Engine Ledger -->
+      <!-- 3-Column Open Engine Strip -->
       <section class="section">
         <div class="section-head">
-          <h2 class="section-title">Local Engines</h2>
-          <span class="section-meta">isolated workers · auto idle-unload</span>
+          <h2 class="section-title">Engines</h2>
+          <span class="section-meta">Independent workers with automatic idle unload</span>
         </div>
         <div class="engine-ledger">
           <article class="engine-col">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
               <div>
                 <div class="engine-name">Kokoro</div>
-                <div class="engine-sub">Speech · 82M · 24 kHz</div>
+                <div class="engine-sub">Speech synthesis · 103 voices</div>
               </div>
               <span id="ov-kokoro-pill" class="pill"><i></i><span>—</span></span>
             </div>
             <div>
               <div id="ov-kokoro-mem" class="engine-big-stat">0 MB</div>
               <div class="engine-stat-row">
-                <span>Done <strong id="ov-kokoro-done">0</strong></span>
-                <span>Idle <strong id="ov-kokoro-idle">—</strong></span>
+                <span>Completed <strong id="ov-kokoro-done">0</strong></span>
+                <span>Idle off <strong id="ov-kokoro-idle">—</strong></span>
               </div>
             </div>
             <div class="engine-foot">
@@ -168,7 +164,7 @@
                 <button type="button" id="ov-kokoro-unload" class="btn btn-sm btn-ghost">Unload</button>
                 <button type="button" id="ov-kokoro-dl" class="btn btn-sm btn-primary" hidden>Download</button>
               </div>
-              <button type="button" class="btn btn-sm btn-ghost" data-route="speech">Studio →</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-route="speech">Open →</button>
             </div>
           </article>
 
@@ -176,15 +172,15 @@
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
               <div>
                 <div class="engine-name">Kaldi</div>
-                <div class="engine-sub">Mandarin GOP &amp; ASR · CPU</div>
+                <div class="engine-sub">Pronunciation &amp; voice search</div>
               </div>
               <span id="ov-kaldi-pill" class="pill"><i></i><span>—</span></span>
             </div>
             <div>
               <div id="ov-kaldi-mem" class="engine-big-stat">0 MB</div>
               <div class="engine-stat-row">
-                <span>Done <strong id="ov-kaldi-done">0</strong></span>
-                <span>Idle <strong id="ov-kaldi-idle">—</strong></span>
+                <span>Completed <strong id="ov-kaldi-done">0</strong></span>
+                <span>Idle off <strong id="ov-kaldi-idle">—</strong></span>
               </div>
             </div>
             <div class="engine-foot">
@@ -192,7 +188,7 @@
                 <button type="button" id="ov-kaldi-unload" class="btn btn-sm btn-ghost">Release CPU</button>
                 <button type="button" id="ov-kaldi-dl" class="btn btn-sm btn-primary" hidden>Setup</button>
               </div>
-              <button type="button" class="btn btn-sm btn-ghost" data-route="kaldi">Lab →</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-route="kaldi">Open →</button>
             </div>
           </article>
 
@@ -200,15 +196,15 @@
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
               <div>
                 <div class="engine-name">NLLB-200</div>
-                <div class="engine-sub">Translate · 600M · 202 langs</div>
+                <div class="engine-sub">Offline translation · 202 languages</div>
               </div>
               <span id="ov-trans-pill" class="pill"><i></i><span>—</span></span>
             </div>
             <div>
               <div id="ov-trans-mem" class="engine-big-stat">0 MB</div>
               <div class="engine-stat-row">
-                <span>Done <strong id="ov-trans-done">0</strong></span>
-                <span>Idle <strong id="ov-trans-idle">—</strong></span>
+                <span>Completed <strong id="ov-trans-done">0</strong></span>
+                <span>Idle off <strong id="ov-trans-idle">—</strong></span>
               </div>
             </div>
             <div class="engine-foot">
@@ -217,15 +213,15 @@
                 <button type="button" id="ov-trans-unload" class="btn btn-sm btn-ghost">Unload</button>
                 <button type="button" id="ov-trans-dl" class="btn btn-sm btn-primary" hidden>Download</button>
               </div>
-              <button type="button" class="btn btn-sm btn-ghost" data-route="translation">Studio →</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-route="translation">Open →</button>
             </div>
           </article>
         </div>
 
-        <!-- Hardware Ledger -->
+        <!-- Clean System Strip -->
         <div class="hw-ledger" aria-label="Host hardware">
           <div>
-            <div class="hw-item-label">Accelerator</div>
+            <div class="hw-item-label">Graphics</div>
             <div id="hw-gpu" class="hw-item-val">—</div>
             <div id="hw-vram" class="hw-item-sub">—</div>
           </div>
@@ -242,41 +238,24 @@
           <div>
             <div class="hw-item-label">Background Service</div>
             <div id="hw-service" class="hw-item-val">—</div>
-            <div id="hw-service-sub" class="hw-item-sub">systemd user unit</div>
+            <div id="hw-service-sub" class="hw-item-sub">—</div>
           </div>
-        </div>
-      </section>
-
-      <!-- Quick API Snippets -->
-      <section class="section">
-        <div class="section-head">
-          <h2 class="section-title">Quick API</h2>
-          <div class="segment" id="api-snippet-tabs">
-            <button type="button" class="segment-btn active" data-snippet="tts">POST /tts</button>
-            <button type="button" class="segment-btn" data-snippet="kaldi">POST /kaldi/score</button>
-            <button type="button" class="segment-btn" data-snippet="translate">POST /translate</button>
-          </div>
-        </div>
-        <div class="code-stage">
-          <pre id="api-snippet-code" class="code-block"></pre>
-          <button type="button" id="copy-snippet" class="btn btn-sm" style="position:absolute;top:16px;right:16px">Copy</button>
         </div>
       </section>
     </section>
 
     <!-- ================================================================ -->
-    <!-- 02 / MODELS & SETUP                                              -->
+    <!-- MODELS                                                           -->
     <!-- ================================================================ -->
     <section id="view-models" class="view" aria-labelledby="models-title">
       <div class="page-header">
         <div>
-          <div class="index-tag">02 / Models &amp; Setup</div>
-          <h1 id="models-title" class="page-title">Models &amp; Runtime</h1>
-          <p class="page-lead">One-click downloads on any fresh distro — models appear live without restarting the server.</p>
+          <h1 id="models-title" class="page-title">Models</h1>
+          <p class="page-lead">Download or remove local models anytime — ready immediately with no restart required.</p>
         </div>
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
           <span id="models-disk-summary" class="pill"><i></i><span>Checking storage…</span></span>
-          <button type="button" id="install-core-btn" class="btn btn-primary btn-lg">Download Missing Models</button>
+          <button type="button" id="install-core-btn" class="btn btn-primary btn-lg">Download Missing</button>
         </div>
       </div>
 
@@ -286,51 +265,36 @@
       <section class="section">
         <div class="section-head">
           <h2 class="section-title">Idle Auto-Unload</h2>
-          <span class="section-meta">releases VRAM &amp; RAM automatically · saved in settings.json</span>
+          <span class="section-meta">Automatically frees GPU &amp; CPU memory when you stop studying</span>
         </div>
         <div id="idle-list" class="idle-list"></div>
-      </section>
-
-      <!-- CLI Reference -->
-      <section class="section">
-        <div class="section-head">
-          <h2 class="section-title">Distro CLI</h2>
-          <span id="service-pill" class="pill"><i></i><span>Checking…</span></span>
-        </div>
-        <div class="code-stage grid-surface ticks">
-          <pre class="code-block">./install.sh                   # Fresh Linux setup (detects GPU, creates .venv + service)
-./sigoo-server install-service # Enable systemd background service on port 1111
-./sigoo-server doctor          # Check GPU, ffmpeg, LAN URLs &amp; installed models
-./sigoo-server download all    # Headless CLI model download</pre>
-        </div>
       </section>
     </section>
 
     <!-- ================================================================ -->
-    <!-- 03 / SPEECH STUDIO (KOKORO)                                      -->
+    <!-- SPEECH                                                           -->
     <!-- ================================================================ -->
     <section id="view-speech" class="view" aria-labelledby="speech-title">
       <div class="page-header">
         <div>
-          <div class="index-tag">03 / Speech Synthesis</div>
-          <h1 id="speech-title" class="page-title">Kokoro Studio</h1>
+          <h1 id="speech-title" class="page-title">Speech</h1>
+          <p class="page-lead">Generate natural Chinese and English audio with Kokoro.</p>
         </div>
         <span id="sp-status-pill" class="pill"><i></i><span>—</span></span>
       </div>
 
       <div id="sp-missing-banner" class="banner warn" hidden>
-        <span>Kokoro-82M v1.1-zh is not downloaded yet (~385 MB).</span>
+        <span>Kokoro-82M is not downloaded yet (~385 MB).</span>
         <button type="button" class="btn btn-sm btn-primary" data-quick-install="kokoro">Download Kokoro</button>
       </div>
       <div id="sp-error" class="banner danger" role="alert" hidden></div>
 
-      <!-- Single-line Inline Worker Bar -->
       <div class="worker-bar">
         <div class="worker-bar-left">
-          <span class="worker-stat">VRAM <strong id="sp-vram">0 MB</strong></span>
-          <span class="worker-stat">Idle <strong id="sp-idle">—</strong></span>
-          <span class="worker-stat">Queue <strong id="sp-queue">Idle</strong></span>
-          <span class="worker-stat">Done <strong id="sp-done">0</strong></span>
+          <span class="worker-stat">Memory<strong id="sp-vram">0 MB</strong></span>
+          <span class="worker-stat">Idle off<strong id="sp-idle">—</strong></span>
+          <span class="worker-stat">Queue<strong id="sp-queue">Idle</strong></span>
+          <span class="worker-stat">Completed<strong id="sp-done">0</strong></span>
         </div>
         <div class="worker-bar-actions">
           <button type="button" id="sp-load" class="btn btn-sm">Load</button>
@@ -338,7 +302,6 @@
         </div>
       </div>
 
-      <!-- Expansive Full-Width Synthesis Canvas -->
       <form id="sp-form" class="studio-canvas">
         <div class="chip-row" id="sp-voice-filters">
           <button type="button" class="chip active" data-vfilter="all">All voices</button>
@@ -353,7 +316,7 @@
             <select id="sp-voice" class="select" aria-label="Voice"><option value="zf_001">zf_001 (Sigoo default)</option></select>
             <button type="button" id="sp-fav-btn" class="btn btn-sm btn-ghost" title="Toggle favorite voice" aria-label="Favorite voice">☆</button>
           </div>
-          <input id="sp-voice-search" class="input" type="search" placeholder="Search voice id…">
+          <input id="sp-voice-search" class="input" type="search" placeholder="Search voice…">
           <span id="sp-voice-count" class="section-meta" style="text-align:right"></span>
         </div>
 
@@ -366,7 +329,7 @@
               <button type="button" class="chip" data-sp-sample="Hello，你好，欢迎使用 Sigoo！">Mixed EN / ZH</button>
               <button type="button" class="chip" data-sp-sample="请问附近的地铁站在哪里？">请问地铁站在哪里？</button>
             </div>
-            <span id="sp-chars" class="section-meta">0 / 500 · Ctrl+Enter</span>
+            <span id="sp-chars" class="section-meta">0 / 500</span>
           </div>
         </div>
 
@@ -374,7 +337,7 @@
           <div class="speed-control">
             <span class="section-meta">Speed</span>
             <input id="sp-speed" type="range" min="0.5" max="2.0" step="0.05" value="1" aria-label="Speech speed">
-            <span id="sp-speed-val" class="mono" style="font-size:13px;min-width:38px">1.0×</span>
+            <span id="sp-speed-val" style="font-size:13.5px;font-weight:500;min-width:38px">1.0×</span>
             <div class="chip-row">
               <button type="button" class="chip" data-sp-speed="0.85">0.85×</button>
               <button type="button" class="chip" data-sp-speed="1">1×</button>
@@ -393,8 +356,7 @@
         </div>
       </form>
 
-      <!-- Tall Dot-Matrix Waveform Stage -->
-      <div id="sp-stage" class="waveform-stage dot-surface ticks">
+      <div id="sp-stage" class="waveform-stage dot-surface">
         <canvas id="sp-ripple" class="dot-ripple-canvas" aria-hidden="true"></canvas>
         <canvas id="sp-waveform" class="waveform-canvas" height="132" aria-label="Generated speech waveform"></canvas>
         <audio id="sp-audio" hidden></audio>
@@ -406,7 +368,6 @@
         </div>
       </div>
 
-      <!-- Calm Recent Activity Ledger -->
       <section class="section">
         <div class="section-head">
           <h2 class="section-title">Recent Speech</h2>
@@ -415,22 +376,22 @@
         <p id="sp-history-empty" class="section-meta">No speech requests yet.</p>
         <ol id="sp-history-list" class="ledger-list"></ol>
         <details id="sp-errors-box" class="calm-details" hidden>
-          <summary>Errors <span id="sp-errors-count" class="mono">(0)</span></summary>
+          <summary>Errors (<span id="sp-errors-count">0</span>)</summary>
           <ol id="sp-errors-list" class="ledger-list" style="margin-top:12px"></ol>
         </details>
       </section>
     </section>
 
     <!-- ================================================================ -->
-    <!-- 04 / PRONUNCIATION & VOICE LAB (KALDI)                           -->
+    <!-- PRONUNCIATION                                                    -->
     <!-- ================================================================ -->
     <section id="view-kaldi" class="view" aria-labelledby="kaldi-title">
       <div class="page-header">
         <div>
-          <div class="index-tag">04 / Mandarin Analysis</div>
-          <h1 id="kaldi-title" class="page-title">Pronunciation Lab</h1>
+          <h1 id="kaldi-title" class="page-title">Pronunciation</h1>
+          <p class="page-lead">Practice Mandarin phrases or test voice search recognition locally.</p>
         </div>
-        <div class="segment" id="ka-mode-seg" role="tablist" aria-label="Kaldi mode">
+        <div class="segment" id="ka-mode-seg" role="tablist" aria-label="Pronunciation mode">
           <button type="button" class="segment-btn active" data-kamode="practice">Practice</button>
           <button type="button" class="segment-btn" data-kamode="transcribe">Voice Search</button>
           <button type="button" class="segment-btn" data-kamode="custom">Custom Phones</button>
@@ -442,24 +403,21 @@
         <button type="button" class="btn btn-sm btn-primary" data-route="models">Open Models</button>
       </div>
 
-      <!-- Inline CPU Worker Bar -->
       <div class="worker-bar">
         <div class="worker-bar-left">
-          <span class="worker-stat">Worker <strong id="ka-worker-state">—</strong></span>
-          <span class="worker-stat">CPU RAM <strong id="ka-ram">0 MB</strong></span>
-          <span class="worker-stat">Idle <strong id="ka-idle">—</strong></span>
-          <span class="worker-stat">Jobs <strong id="ka-jobs-count">0</strong></span>
+          <span class="worker-stat">Worker<strong id="ka-worker-state">—</strong></span>
+          <span class="worker-stat">Memory<strong id="ka-ram">0 MB</strong></span>
+          <span class="worker-stat">Idle off<strong id="ka-idle">—</strong></span>
+          <span class="worker-stat">Retained jobs<strong id="ka-jobs-count">0</strong></span>
         </div>
         <div class="worker-bar-actions">
           <button type="button" id="ka-unload" class="btn btn-sm btn-ghost">Release CPU</button>
         </div>
       </div>
 
-      <!-- Phrase selector pills -->
       <div id="ka-phrase-bar" class="chip-row" style="margin-bottom:22px"></div>
 
-      <!-- Giant Sculptural Practice & Recording Stage -->
-      <section id="ka-studio-card" class="phrase-stage grid-surface ticks">
+      <section id="ka-studio-card" class="phrase-stage grid-surface">
         <canvas id="ka-ripple" class="dot-ripple-canvas" aria-hidden="true"></canvas>
 
         <div id="ka-practice-head" class="phrase-stage-top">
@@ -476,18 +434,17 @@
         </div>
 
         <div id="ka-transcribe-head" hidden>
-          <div class="index-tag">Unconstrained Mandarin ASR</div>
-          <div style="font-size:32px;font-weight:700;letter-spacing:-0.03em;color:var(--strong)">Speak anything in Mandarin</div>
-          <p class="phrase-en">Tests the exact transcription endpoint Sigoo uses for vocabulary voice search.</p>
+          <div style="font-size:34px;font-weight:700;letter-spacing:-0.03em;color:var(--strong)">Speak anything in Mandarin</div>
+          <p class="phrase-en">Tests the exact transcription engine Sigoo uses for voice search.</p>
         </div>
 
         <div id="ka-custom-head" style="display:grid;grid-template-columns:1fr 1fr;gap:16px" hidden>
           <div>
-            <label for="ka-custom-text" class="section-meta" style="display:block;margin-bottom:8px">Expected Text</label>
+            <label for="ka-custom-text" class="section-meta" style="display:block;margin-bottom:8px">Expected text</label>
             <input id="ka-custom-text" class="input" value="你好" placeholder="e.g. 你好">
           </div>
           <div>
-            <label for="ka-custom-phones" class="section-meta" style="display:block;margin-bottom:8px">Kaldi Phone Symbols</label>
+            <label for="ka-custom-phones" class="section-meta" style="display:block;margin-bottom:8px">Kaldi phone symbols</label>
             <input id="ka-custom-phones" class="input mono" value="n i_2 h ao_3" placeholder="e.g. n i_2 h ao_3">
           </div>
         </div>
@@ -513,7 +470,6 @@
         </div>
       </section>
 
-      <!-- Feedback & Results -->
       <section class="section">
         <div class="section-head">
           <h2 id="ka-feedback-title" class="section-title">Pronunciation Breakdown</h2>
@@ -532,13 +488,12 @@
 
         <div id="ka-results" class="syllable-grid"></div>
         <p class="section-meta" style="margin-top:16px;line-height:1.6">
-          Experimental chain-model GOP (≥ −0.35 strong · ≥ −1.5 close · &lt; −1.5 focus). Tone labels reflect acoustic posterior preference, not pitch contours.
+          Experimental goodness-of-pronunciation feedback. Tone labels reflect acoustic posterior preference rather than pitch contours.
         </p>
 
-        <!-- Deep Inspector (collapsed neatly unless needed) -->
         <div id="ka-inspector" hidden style="margin-top:28px">
           <div class="section-head">
-            <h3 class="section-title" style="font-size:18px">Job Artifacts &amp; Matrices</h3>
+            <h3 class="section-title" style="font-size:19px">Analysis Files</h3>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <a id="ka-zip" class="btn btn-sm" download>Download ZIP</a>
               <a id="ka-json-link" class="btn btn-sm btn-ghost" target="_blank" rel="noopener">JSON</a>
@@ -547,11 +502,11 @@
           </div>
           <div id="ka-metrics" class="chip-row" style="margin-bottom:14px"></div>
           <details class="calm-details">
-            <summary>Files</summary>
+            <summary>Artifacts</summary>
             <div id="ka-artifacts" class="chip-row" style="margin-top:12px"></div>
           </details>
           <details class="calm-details">
-            <summary>Neural &amp; MFCC Matrices</summary>
+            <summary>Matrices</summary>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
               <button type="button" class="btn btn-sm" data-matrix="features">MFCC (40d)</button>
               <button type="button" class="btn btn-sm" data-matrix="chain">Chain Logits</button>
@@ -567,20 +522,20 @@
         </div>
 
         <details id="ka-jobs-details" class="calm-details" style="margin-top:28px">
-          <summary>Retained Jobs (<span id="ka-jobs-meta">0</span>) &amp; Session Takes</summary>
+          <summary>Retained Jobs (<span id="ka-jobs-meta">0</span>)</summary>
           <div id="ka-jobs-list" class="ledger-list" style="margin-top:14px"></div>
         </details>
       </section>
     </section>
 
     <!-- ================================================================ -->
-    <!-- 05 / TRANSLATE (NLLB-200)                                        -->
+    <!-- TRANSLATE                                                        -->
     <!-- ================================================================ -->
     <section id="view-translation" class="view" aria-labelledby="trans-title">
       <div class="page-header">
         <div>
-          <div class="index-tag">05 / Offline Translation</div>
-          <h1 id="trans-title" class="page-title">Translation</h1>
+          <h1 id="trans-title" class="page-title">Translate</h1>
+          <p class="page-lead">Offline neural translation across 202 languages with NLLB-200.</p>
         </div>
         <div class="chip-row">
           <button type="button" class="chip" data-pair="zho_Hans:eng_Latn">中文 → EN</button>
@@ -596,13 +551,12 @@
       </div>
       <div id="tr-error" class="banner danger" role="alert" hidden></div>
 
-      <!-- Inline GPU Worker Bar -->
       <div class="worker-bar">
         <div class="worker-bar-left">
           <span id="tr-status-pill" class="pill"><i></i><span>—</span></span>
-          <span class="worker-stat">VRAM <strong id="tr-vram">0 MB</strong></span>
-          <span class="worker-stat">Idle <strong id="tr-idle">—</strong></span>
-          <span class="worker-stat">Done <strong id="tr-done">0</strong></span>
+          <span class="worker-stat">Memory<strong id="tr-vram">0 MB</strong></span>
+          <span class="worker-stat">Idle off<strong id="tr-idle">—</strong></span>
+          <span class="worker-stat">Completed<strong id="tr-done">0</strong></span>
         </div>
         <div class="worker-bar-actions">
           <button type="button" id="tr-load" class="btn btn-sm">Load</button>
@@ -610,7 +564,6 @@
         </div>
       </div>
 
-      <!-- Full-Width Split Translation Stage -->
       <form id="tr-form" class="translate-stage dot-surface">
         <canvas id="tr-ripple" class="dot-ripple-canvas" aria-hidden="true"></canvas>
 
@@ -630,7 +583,7 @@
           </div>
           <div class="translate-pane">
             <div style="display:flex;justify-content:space-between;align-items:center">
-              <label for="tr-output" class="section-meta">Output</label>
+              <label for="tr-output" class="section-meta">Translation</label>
               <div style="display:flex;gap:8px">
                 <button type="button" id="tr-speak" class="btn btn-sm btn-ghost" disabled>Speak</button>
                 <button type="button" id="tr-copy" class="btn btn-sm btn-ghost" disabled>Copy</button>
@@ -646,14 +599,14 @@
             <button type="button" class="segment-btn active" data-beams="4">Balanced</button>
             <button type="button" class="segment-btn" data-beams="8">Best</button>
           </div>
-          <span id="tr-form-status" class="section-meta">Ctrl+Enter</span>
+          <span id="tr-form-status" class="section-meta">Press Ctrl+Enter to translate</span>
           <button type="submit" id="tr-submit" class="btn btn-primary btn-lg">Translate</button>
         </div>
       </form>
 
       <audio id="tr-tts-audio" hidden></audio>
       <details id="tr-segments-box" class="calm-details" hidden>
-        <summary>Sentence Breakdown <span id="tr-segments-count" class="mono"></span></summary>
+        <summary>Sentence Breakdown (<span id="tr-segments-count">0</span>)</summary>
         <ol id="tr-segments-list" class="ledger-list" style="margin-top:12px"></ol>
       </details>
 
@@ -665,54 +618,40 @@
         <p id="tr-history-empty" class="section-meta">No translations yet.</p>
         <ol id="tr-history-list" class="ledger-list"></ol>
         <details id="tr-errors-box" class="calm-details" hidden>
-          <summary>Errors <span id="tr-errors-count" class="mono">(0)</span></summary>
+          <summary>Errors (<span id="tr-errors-count">0</span>)</summary>
           <ol id="tr-errors-list" class="ledger-list" style="margin-top:12px"></ol>
         </details>
       </section>
     </section>
   </main>
 
-  <!-- QR Modal -->
-  <div id="qr-modal" class="modal-backdrop" hidden>
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="qr-title">
-      <div>
-        <div class="section-meta">LAN Quick Connect</div>
-        <h2 id="qr-title" style="font-size:22px;font-weight:700;color:var(--strong);margin-top:6px">Sigoo Server</h2>
-      </div>
-      <div id="qr-svg" class="qr-frame"></div>
-      <div id="qr-url" class="mono" style="font-size:13px;color:var(--muted-2);overflow-wrap:anywhere"></div>
-      <button type="button" id="qr-close" class="btn">Close</button>
-    </div>
-  </div>
-
   <!-- Toast Stack -->
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
-  <!-- Floating Logs Trigger Pill -->
+  <!-- Quiet Floating Activity Log Trigger -->
   <button type="button" id="logs-fab" class="logs-fab" aria-expanded="false">
     <span id="logs-fab-dot" class="logs-fab-dot"></span>
-    <span>Logs</span>
-    <span class="logs-fab-key">`</span>
+    <span>Activity Log</span>
   </button>
 
-  <!-- Expandable Pitch-Black Live Logs Drawer -->
+  <!-- Expandable Activity Log Drawer -->
   <section id="logs-dock" class="logs-dock collapsed" aria-label="Live server logs">
     <div id="logs-resize" class="logs-resize" role="separator" aria-orientation="horizontal" aria-label="Resize logs"></div>
     <div class="logs-bar">
       <div class="logs-bar-left">
-        <span class="logs-title">Live Logs</span>
-        <span id="logs-conn" class="logs-conn">connecting…</span>
+        <span class="logs-title">Activity Log</span>
+        <span id="logs-conn" class="logs-conn">Connecting…</span>
       </div>
       <div class="logs-controls">
         <select id="logs-filter" aria-label="Filter log source">
-          <option value="all">all</option>
-          <option value="kokoro">kokoro</option>
-          <option value="kaldi">kaldi</option>
-          <option value="translation">translation</option>
-          <option value="setup">setup</option>
-          <option value="server">server</option>
+          <option value="all">All</option>
+          <option value="kokoro">Kokoro</option>
+          <option value="kaldi">Kaldi</option>
+          <option value="translation">Translate</option>
+          <option value="setup">Setup</option>
+          <option value="server">Server</option>
         </select>
-        <input id="logs-search" type="search" placeholder="Filter text…" aria-label="Filter log text">
+        <input id="logs-search" type="search" placeholder="Filter…" aria-label="Filter log text">
         <button type="button" id="logs-pause">Pause</button>
         <button type="button" id="logs-clear">Clear</button>
         <button type="button" id="logs-save">Save</button>

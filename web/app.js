@@ -179,7 +179,7 @@
   /* ------------------------------------------------------------------ *
    * Visual Effects
    * ------------------------------------------------------------------ */
-  const { DotRipple, WaveformView, QR } = window.SigooEffects;
+  const { DotRipple, WaveformView } = window.SigooEffects;
   const ovRipple = new DotRipple($('ov-ripple'));
   const spRipple = new DotRipple($('sp-ripple'));
   const kaRipple = new DotRipple($('ka-ripple'));
@@ -204,32 +204,7 @@
   let receivedAt = 0;
   let online = false;
   let pendingModelAction = false;
-  let activeSnippet = 'tts';
   let confirmDeleteId = null;
-
-  function primaryEndpoint() {
-    const net = state?.setup?.system?.network;
-    return state?.setup?.client_server_url || net?.primary_lan_url || `${location.protocol}//${location.host}`;
-  }
-
-  function updateSnippet() {
-    const base = primaryEndpoint();
-    const snippets = {
-      tts: `curl --fail-with-body ${base}/tts \\\n  -H 'Content-Type: application/json' \\\n  -d '{"voice":"zf_001","text":"你好，我是 Sigoo。","format":"mp3"}' \\\n  --output speech.mp3`,
-      kaldi: `# Pronunciation scoring\ncurl --fail-with-body '${base}/kaldi/score?phrase=hello&mode=both' \\\n  -H 'Content-Type: audio/wav' --data-binary @take.wav\n\n# Voice search transcription\ncurl --fail-with-body '${base}/kaldi/score?mode=transcribe' \\\n  -H 'Content-Type: audio/wav' --data-binary @take.wav`,
-      translate: `curl --fail-with-body ${base}/translate \\\n  -H 'Content-Type: application/json' \\\n  -d '{"text":"这家餐厅的菜很好吃。","source":"zho_Hans","target":"eng_Latn"}'`,
-    };
-    $('api-snippet-code').textContent = snippets[activeSnippet];
-  }
-
-  $('api-snippet-tabs').addEventListener('click', e => {
-    const btn = e.target.closest('[data-snippet]');
-    if (!btn) return;
-    activeSnippet = btn.dataset.snippet;
-    $('api-snippet-tabs').querySelectorAll('.segment-btn').forEach(b => b.classList.toggle('active', b === btn));
-    updateSnippet();
-  });
-  $('copy-snippet').addEventListener('click', () => copyText($('api-snippet-code').textContent, $('copy-snippet')));
 
   document.querySelectorAll('[data-copy-text]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -237,15 +212,6 @@
       if (val && !val.includes('unavailable') && val !== 'Detecting…') copyText(val, btn);
     });
   });
-
-  $('ov-qr-btn').addEventListener('click', () => {
-    const url = primaryEndpoint();
-    $('qr-svg').innerHTML = QR.toSvg(url, 196);
-    $('qr-url').textContent = url;
-    $('qr-modal').hidden = false;
-  });
-  $('qr-close').addEventListener('click', () => { $('qr-modal').hidden = true; });
-  $('qr-modal').addEventListener('click', e => { if (e.target === $('qr-modal')) $('qr-modal').hidden = true; });
 
   $('ov-selftest-btn').addEventListener('click', async () => {
     const btn = $('ov-selftest-btn');
@@ -269,7 +235,7 @@
       toast('Self-test failed', 'danger');
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Run Self-Test';
+      btn.textContent = 'Test Connection';
       setTimeout(() => ovRipple.setActive(false), 750);
     }
   });
@@ -284,12 +250,12 @@
     $('ov-title').textContent = readyCount === 3 ? 'Ready for Sigoo.' : readyCount > 0 ? `${readyCount} of 3 ready.` : 'Download models.';
     $('ov-copy').textContent = readyCount === 3
       ? 'Speech synthesis, Mandarin scoring, and local translation are online. Paste either address below into Sigoo.'
-      : 'Open Models & Setup to download Kokoro, NLLB-200, or Kaldi with one click.';
+      : 'Open Manage Models to download Kokoro, NLLB-200, or Kaldi with one click.';
 
     const capItems = [
-      { key: 'pronunciation', label: '/tts', route: caps.pronunciation ? 'speech' : 'models' },
-      { key: 'speaking', label: '/kaldi', route: caps.speaking ? 'kaldi' : 'models' },
-      { key: 'translation', label: '/translate', route: caps.translation ? 'translation' : 'models' },
+      { key: 'pronunciation', label: 'Pronunciation', route: caps.pronunciation ? 'speech' : 'models' },
+      { key: 'speaking', label: 'Speaking', route: caps.speaking ? 'kaldi' : 'models' },
+      { key: 'translation', label: 'Translation', route: caps.translation ? 'translation' : 'models' },
     ];
     $('ov-capabilities').replaceChildren(...capItems.map(item => {
       const ok = caps[item.key];
@@ -356,10 +322,8 @@
     $('hw-cpu').textContent = `${hw.cpu_count} threads · ${fmtBytes(hw.ram_available_bytes)} free RAM`;
     $('hw-disk').textContent = `${fmtBytes(hw.disk_free_bytes)} free`;
     $('hw-tools').textContent = `ffmpeg ${tools.ffmpeg ? '✓' : '✗'} · espeak ${tools.espeak ? '✓' : '✗'}`;
-    $('hw-service').textContent = svc.installed ? (svc.active ? 'Active' : 'Stopped') : 'Manual';
-    $('hw-service-sub').textContent = svc.installed ? `${svc.unit}${svc.enabled ? ' · boot' : ''}` : 'Run ./sigoo-server install-service';
-
-    updateSnippet();
+    $('hw-service').textContent = svc.installed ? (svc.active ? 'Running' : 'Stopped') : 'Manual';
+    $('hw-service-sub').textContent = svc.installed ? (svc.enabled ? 'Starts automatically on boot' : 'Installed') : 'Not installed as service';
   }
 
   /* ------------------------------------------------------------------ *
@@ -416,9 +380,6 @@
     const missingModels = components.filter(c => !c.installed && c.kind === 'model');
     $('install-core-btn').disabled = missingModels.length === 0;
     $('install-core-btn').textContent = missingModels.length ? `Download ${missingModels.length} Missing` : 'All Models Installed';
-
-    const svc = system.service;
-    setPill($('service-pill'), svc.installed ? `${svc.unit} · ${svc.active ? 'active' : 'stopped'}` : 'Not installed', svc.active ? 'ok' : '');
 
     $('models-stack').replaceChildren(...components.map(comp => {
       const task = comp.task || {};
@@ -751,7 +712,7 @@
 
     const errs = k.errors || [];
     $('sp-errors-box').hidden = errs.length === 0;
-    $('sp-errors-count').textContent = `(${errs.length})`;
+    $('sp-errors-count').textContent = String(errs.length);
     $('sp-errors-list').replaceChildren(...errs.map(e => {
       const li = el('li', '', 'ledger-row');
       li.append(el('strong', `${e.voice} · ${e.message}`), el('time', fmtLocalTime(e.timestamp)));
@@ -1152,7 +1113,7 @@
       $('tr-copy').disabled = !data.translation;
       $('tr-speak').disabled = !data.translation || !state?.kokoro?.installed;
       $('tr-form-status').textContent = `${data.segments.length} sent · ${data.elapsed_seconds.toFixed(2)}s · ${data.device}`;
-      $('tr-segments-count').textContent = `(${data.segments.length})`;
+      $('tr-segments-count').textContent = String(data.segments.length);
       $('tr-segments-box').hidden = data.segments.length < 2;
       $('tr-segments-list').replaceChildren(...data.segments.map(seg => {
         const li = el('li', '', 'ledger-row');
@@ -1206,7 +1167,7 @@
 
     const errs = t.errors || [];
     $('tr-errors-box').hidden = errs.length === 0;
-    $('tr-errors-count').textContent = `(${errs.length})`;
+    $('tr-errors-count').textContent = String(errs.length);
     $('tr-errors-list').replaceChildren(...errs.map(e => {
       const li = el('li', '', 'ledger-row');
       li.append(el('strong', `${e.label} · ${e.message}`), el('time', fmtLocalTime(e.timestamp)));
@@ -1272,7 +1233,6 @@
     if (trSpeakUrl) URL.revokeObjectURL(trSpeakUrl);
   });
 
-  updateSnippet();
   setInterval(tick, 250);
   loadVoices();
   loadLanguages();
