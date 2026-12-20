@@ -229,7 +229,7 @@
       }
       const style = getComputedStyle(document.documentElement);
       const accent = style.getPropertyValue('--accent').trim() || '#ffffff';
-      const muted = style.getPropertyValue('--muted').trim() || '#686870';
+      const muted = style.getPropertyValue('--muted').trim() || '#737373';
       const line = style.getPropertyValue('--line-strong').trim() || 'rgba(255,255,255,0.14)';
       const recording = style.getPropertyValue('--recording').trim() || '#f27480';
 

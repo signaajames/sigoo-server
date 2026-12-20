@@ -92,6 +92,7 @@
   try {
     const saved = JSON.parse(localStorage.getItem(UI_PREFS_KEY) || '{}');
     if (saved && typeof saved === 'object') uiPrefs = { ...uiPrefs, ...saved };
+    if (uiPrefs.accent === 'plum') uiPrefs.accent = 'neutral';
   } catch {}
   const saveUiPrefs = () => { try { localStorage.setItem(UI_PREFS_KEY, JSON.stringify(uiPrefs)); } catch {} };
 

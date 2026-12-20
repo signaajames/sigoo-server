@@ -18,16 +18,16 @@
   --font-ui: "Inter Tight", system-ui, -apple-system, "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
 
-  --void: #000000;
-  --surface: #070709;
-  --surface-2: #0f0f13;
-  --surface-hover: #17171d;
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-2: #141414;
+  --surface-hover: #1d1d1d;
   --line: rgba(255, 255, 255, 0.08);
   --line-strong: rgba(255, 255, 255, 0.16);
-  --text: #d4d4dc;
+  --text: #d4d4d4;
   --strong: #ffffff;
-  --muted: #6e6e78;
-  --muted-2: #9c9ca8;
+  --muted: #737373;
+  --muted-2: #a3a3a3;
 
   --accent: #ffffff;
   --accent-ink: #000000;
@@ -58,25 +58,25 @@
 }
 
 :root[data-theme="charcoal"] {
-  --void: #08080b;
-  --surface: #0e0e13;
-  --surface-2: #16161d;
-  --surface-hover: #1e1e27;
+  --bg: #0c0c0c;
+  --surface: #141414;
+  --surface-2: #1c1c1c;
+  --surface-hover: #262626;
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --void: #fafafa;
+  --bg: #fafafa;
   --surface: #ffffff;
-  --surface-2: #f2f2f5;
-  --surface-hover: #e8e8ee;
+  --surface-2: #f2f2f2;
+  --surface-hover: #e6e6e6;
   --line: rgba(0, 0, 0, 0.08);
   --line-strong: rgba(0, 0, 0, 0.16);
-  --text: #27272f;
-  --strong: #060608;
-  --muted: #767682;
-  --muted-2: #50505b;
-  --accent: #060608;
+  --text: #262626;
+  --strong: #0a0a0a;
+  --muted: #737373;
+  --muted-2: #525252;
+  --accent: #0a0a0a;
   --accent-ink: #ffffff;
   --accent-soft: rgba(0, 0, 0, 0.06);
   --dot: rgba(0, 0, 0, 0.12);
@@ -99,12 +99,10 @@
 
 :root[data-accent="ocean"]  { --accent: #7cc4fa; --accent-ink: #04101c; --accent-soft: rgba(124, 196, 250, 0.12); }
 :root[data-accent="forest"] { --accent: #8bd5a6; --accent-ink: #04160b; --accent-soft: rgba(139, 213, 166, 0.12); }
-:root[data-accent="plum"]   { --accent: #c4a7ff; --accent-ink: #110621; --accent-soft: rgba(196, 167, 255, 0.12); }
 :root[data-accent="sand"]   { --accent: #edc779; --accent-ink: #1c1304; --accent-soft: rgba(237, 199, 121, 0.12); }
 
 :root[data-theme="light"][data-accent="ocean"]  { --accent: #1a5da6; --accent-ink: #ffffff; --accent-soft: rgba(26, 93, 166, 0.1); }
 :root[data-theme="light"][data-accent="forest"] { --accent: #196b3d; --accent-ink: #ffffff; --accent-soft: rgba(25, 107, 61, 0.1); }
-:root[data-theme="light"][data-accent="plum"]   { --accent: #6838b5; --accent-ink: #ffffff; --accent-soft: rgba(104, 56, 181, 0.1); }
 :root[data-theme="light"][data-accent="sand"]   { --accent: #8a5607; --accent-ink: #ffffff; --accent-soft: rgba(138, 86, 7, 0.1); }
 
 * { box-sizing: border-box; }
@@ -113,7 +111,7 @@
 html, body {
   margin: 0;
   min-height: 100%;
-  background: var(--void);
+  background: var(--bg);
   color: var(--text);
   font: 15.5px/1.6 var(--font-ui);
   font-variant-numeric: tabular-nums;
@@ -141,7 +139,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  background: var(--void);
+  background: var(--bg);
 }
 .dot-backdrop::before {
   content: "";
@@ -154,10 +152,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 :root[data-grid="off"] .dot-backdrop::before { opacity: 0; }
 :root[data-grid="drift"] .dot-backdrop::before {
-  animation: void-dot-drift 8s linear infinite;
+  animation: dot-field-drift 8s linear infinite;
   will-change: transform;
 }
-@keyframes void-dot-drift {
+@keyframes dot-field-drift {
   from { transform: translate3d(0, 0, 0); }
   to { transform: translate3d(-24px, -24px, 0); }
 }
@@ -185,7 +183,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   align-items: center;
   gap: 20px;
   padding: 16px 48px;
-  background: var(--void);
+  background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
 
@@ -213,18 +211,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .nav-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 5px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface);
+  gap: 6px;
 }
 .nav-tab {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 36px;
-  padding: 0 16px;
+  height: 34px;
+  padding: 0 14px;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -235,7 +229,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   white-space: nowrap;
   transition: color 140ms var(--ease), background 140ms var(--ease);
 }
-.nav-tab:hover { color: var(--strong); }
+.nav-tab:hover { color: var(--strong); background: var(--surface-2); }
 .nav-tab.active { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .nav-badge {
   font-size: 11px;
@@ -433,7 +427,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
   min-width: 0;
   border-radius: 12px;
   border: 1px solid var(--line-strong);
-  background: var(--void);
+  background: var(--bg);
   color: var(--strong);
   padding: 11px 14px;
   font-size: 14.5px;
@@ -709,7 +703,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
   flex-wrap: wrap;
   padding: 18px 28px;
   border-top: 1px solid var(--line);
-  background: color-mix(in srgb, var(--void) 70%, transparent);
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
 }
 .stage-foot-left,
 .stage-foot-right {
@@ -865,7 +859,7 @@ details.calm-details pre {
   padding: 16px;
   border-radius: 12px;
   border: 1px solid var(--line);
-  background: var(--void);
+  background: var(--bg);
   font: 12px/1.6 var(--font-mono);
   color: var(--muted-2);
   max-height: 260px;
@@ -886,7 +880,7 @@ details.calm-details pre {
   padding: 0 14px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--void) 88%, transparent);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: blur(12px);
   color: var(--muted);
   font-size: 13px;
@@ -904,7 +898,7 @@ details.calm-details pre {
   z-index: 60;
   border-radius: var(--radius-lg);
   border: 1px solid var(--line-strong);
-  background: color-mix(in srgb, var(--void) 96%, transparent);
+  background: color-mix(in srgb, var(--bg) 96%, transparent);
   backdrop-filter: blur(20px);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85);
   overflow: hidden;
