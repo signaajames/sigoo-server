@@ -364,7 +364,7 @@
         const label = task.state === 'building' ? 'Building…' : task.state === 'extracting' ? 'Extracting…' : `Downloading ${Math.round(task.progress || 0)}%`;
         setStateText(st, label, 'accent');
       } else if (comp.installed) {
-        setStateText(st, comp.external && !comp.removable ? 'External' : 'Installed', 'ok');
+        setStateText(st, 'Installed', 'ok');
       } else if (task.state === 'failed') {
         setStateText(st, 'Failed', 'warn');
       } else {
@@ -399,11 +399,6 @@
         const delBtn = el('button', confirming ? 'Confirm remove' : 'Remove', `btn btn-sm ${confirming ? 'btn-danger' : 'btn-ghost'}`);
         delBtn.type = 'button'; delBtn.addEventListener('click', () => triggerRemove(comp.id));
         actions.append(delBtn);
-      } else if (comp.external && comp.kind === 'model') {
-        const copyBtn = el('button', 'Download local copy', 'btn btn-sm btn-ghost');
-        copyBtn.type = 'button';
-        copyBtn.addEventListener('click', () => triggerInstall(comp.id));
-        actions.append(copyBtn);
       }
 
       row.append(info, actions);
