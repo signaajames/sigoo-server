@@ -237,37 +237,29 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
 
-      const top = 8;
-      const bottom = height - 22;
+      const top = 10;
+      const bottom = this.duration && !liveSamples ? height - 22 : height - 10;
       const mid = (top + bottom) / 2;
       const amp = (bottom - top) / 2;
 
-      ctx.strokeStyle = line;
+      ctx.strokeStyle = style.getPropertyValue('--line').trim() || 'rgba(255,255,255,0.08)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, mid);
       ctx.lineTo(width, mid);
       ctx.stroke();
 
-      for (let i = 0; i < 5; i++) {
-        const x = Math.round((i * (width - 1)) / 4) + 0.5;
-        ctx.beginPath();
-        ctx.moveTo(x, top);
-        ctx.lineTo(x, bottom);
-        ctx.stroke();
-      }
-
       if (liveSamples) {
         this.canvas.dataset.signalState = 'live';
-        const bars = Math.max(1, Math.floor(width / 4));
+        const bars = Math.max(1, Math.floor(width / 5));
         ctx.fillStyle = recording;
         for (let i = 0; i < bars; i++) {
           const v = (liveSamples[Math.floor((i * liveSamples.length) / bars)] - 128) / 128;
           const h = Math.max(1.5, Math.abs(v) * amp * 1.4);
-          ctx.fillRect(i * 4, mid - h, 2, h * 2);
+          ctx.fillRect(i * 5, mid - h, 2.2, h * 2);
         }
       } else if (this.peaks) {
-        const bars = Math.max(1, Math.floor(width / 4));
+        const bars = Math.max(1, Math.floor(width / 5));
         const progressRatio = this.duration > 0 ? this.position / this.duration : 0;
         for (let i = 0; i < bars; i++) {
           const [min, max] = this.peaks[Math.floor((i * this.peaks.length) / bars)];
@@ -275,7 +267,7 @@
           ctx.fillStyle = barRatio <= progressRatio ? accent : muted;
           const yTop = mid - max * amp;
           const barH = Math.max(2, (max - min) * amp);
-          ctx.fillRect(i * 4, yTop, 2.2, barH);
+          ctx.fillRect(i * 5, yTop, 2.4, barH);
         }
         if (this.position > 0 && this.duration) {
           const x = Math.min(width - 1, width * progressRatio);
@@ -288,17 +280,14 @@
         }
       }
 
-      ctx.fillStyle = muted;
-      ctx.font = '10.5px "JetBrains Mono", ui-monospace, monospace';
-      ctx.textBaseline = 'bottom';
       if (this.duration && !liveSamples) {
+        ctx.fillStyle = muted;
+        ctx.font = '11px "Inter Tight", system-ui, sans-serif';
+        ctx.textBaseline = 'bottom';
         for (let i = 0; i < 5; i++) {
           ctx.textAlign = i === 0 ? 'left' : i === 4 ? 'right' : 'center';
           ctx.fillText(`${((this.duration * i) / 4).toFixed(1)}s`, (i * (width - 1)) / 4, height - 2);
         }
-      } else {
-        ctx.textAlign = 'left';
-        ctx.fillText(liveSamples ? 'Live microphone' : 'Ready · 0.0s', 0, height - 2);
       }
     }
   }

@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#000000">
   <meta name="application-name" content="Sigoo Speech Server">
   <title>Sigoo Server</title>
-  <link rel="stylesheet" href="/web/styles.css?v=5">
-  <script defer src="/web/effects.js?v=5"></script>
-  <script defer src="/web/logs.js?v=5"></script>
-  <script defer src="/web/app.js?v=5"></script>
+  <link rel="stylesheet" href="/web/styles.css?v=6">
+  <script defer src="/web/effects.js?v=6"></script>
+  <script defer src="/web/logs.js?v=6"></script>
+  <script defer src="/web/app.js?v=6"></script>
 </head>
 <body>
   <div class="dot-backdrop" aria-hidden="true"></div>
@@ -189,6 +189,11 @@
           <h1 id="speech-title" class="page-title">Speech</h1>
           <p class="page-lead">Natural Chinese and English audio with Kokoro.</p>
         </div>
+        <div class="chip-row">
+          <button type="button" class="chip" data-sp-sample="你好，我是 Sigoo。">你好，我是 Sigoo。</button>
+          <button type="button" class="chip" data-sp-sample="今天天气很好，我们去喝咖啡吧。">今天天气很好…</button>
+          <button type="button" class="chip" data-sp-sample="Hello，你好，欢迎使用 Sigoo！">Mixed EN / ZH</button>
+        </div>
       </div>
 
       <div id="sp-missing-banner" class="banner warn" hidden>
@@ -209,61 +214,62 @@
         </div>
       </div>
 
-      <form id="sp-form" class="studio-canvas">
-        <div>
-          <textarea id="sp-text" class="studio-textarea" maxlength="500" required placeholder="输入中文或英文 / Type text to speak…"></textarea>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px">
-            <div class="chip-row">
-              <button type="button" class="chip" data-sp-sample="你好，我是 Sigoo。">你好，我是 Sigoo。</button>
-              <button type="button" class="chip" data-sp-sample="今天天气很好，我们去喝咖啡吧。">今天天气很好…</button>
-              <button type="button" class="chip" data-sp-sample="Hello，你好，欢迎使用 Sigoo！">Mixed EN / ZH</button>
-            </div>
-            <span id="sp-chars" class="section-meta">0 / 500</span>
-          </div>
-        </div>
-
-        <div class="voice-picker-bar">
+      <form id="sp-form" class="studio-stage">
+        <div class="stage-bar voice-bar">
           <div class="voice-select-wrap">
             <select id="sp-voice" class="select" aria-label="Voice"><option value="zf_001">zf_001 (Sigoo default)</option></select>
             <button type="button" id="sp-fav-btn" class="btn btn-sm btn-ghost" title="Favorite voice" aria-label="Favorite voice">☆</button>
           </div>
-          <input id="sp-voice-search" class="input" type="search" placeholder="Filter voices…">
-          <div class="chip-row" id="sp-voice-filters">
-            <button type="button" class="chip active" data-vfilter="all">All</button>
-            <button type="button" class="chip" data-vfilter="zf">ZH ♀</button>
-            <button type="button" class="chip" data-vfilter="zm">ZH ♂</button>
-            <button type="button" class="chip" data-vfilter="en">EN</button>
-            <button type="button" class="chip" data-vfilter="fav">★</button>
+          <input id="sp-voice-search" class="input voice-search" type="search" placeholder="Filter voices…">
+          <div class="segment" id="sp-voice-filters" role="group" aria-label="Voice category">
+            <button type="button" class="segment-btn active" data-vfilter="all">All</button>
+            <button type="button" class="segment-btn" data-vfilter="zf">ZH ♀</button>
+            <button type="button" class="segment-btn" data-vfilter="zm">ZH ♂</button>
+            <button type="button" class="segment-btn" data-vfilter="en">EN</button>
+            <button type="button" class="segment-btn" data-vfilter="fav">★</button>
           </div>
         </div>
 
-        <div class="studio-controls">
-          <div class="speed-control">
-            <span class="section-meta">Speed</span>
-            <input id="sp-speed" type="range" min="0.5" max="2.0" step="0.05" value="1" aria-label="Speech speed">
-            <span id="sp-speed-val" style="font-size:14px;font-weight:500;min-width:38px">1.0×</span>
+        <div class="stage-pane">
+          <div class="stage-pane-head">
+            <label for="sp-text" class="section-meta">Text</label>
+            <span id="sp-chars" class="section-meta">0 / 500</span>
           </div>
+          <textarea id="sp-text" class="stage-textarea" maxlength="500" required placeholder="输入中文或英文 / Type text to speak…"></textarea>
+        </div>
 
-          <div style="display:flex;align-items:center;gap:12px">
+        <div class="stage-foot">
+          <div class="stage-foot-left">
+            <div class="speed-control">
+              <span class="section-meta">Speed</span>
+              <input id="sp-speed" type="range" min="0.5" max="2.0" step="0.05" value="1" aria-label="Speech speed">
+              <span id="sp-speed-val" class="speed-val">1.0×</span>
+            </div>
             <div class="segment" id="sp-format-seg" role="radiogroup" aria-label="Audio format">
               <button type="button" class="segment-btn active" data-format="mp3">MP3</button>
               <button type="button" class="segment-btn" data-format="flac">FLAC</button>
               <button type="button" class="segment-btn" data-format="wav">WAV</button>
             </div>
-            <button id="sp-generate" type="submit" class="btn btn-primary btn-lg">Generate</button>
           </div>
+          <button id="sp-generate" type="submit" class="btn btn-primary btn-lg">Generate</button>
         </div>
       </form>
 
-      <div id="sp-stage" class="waveform-stage dot-surface">
+      <div id="sp-stage" class="studio-stage waveform-stage">
         <canvas id="sp-ripple" class="dot-ripple-canvas" aria-hidden="true"></canvas>
-        <canvas id="sp-waveform" class="waveform-canvas" height="132" aria-label="Generated speech waveform"></canvas>
-        <audio id="sp-audio" hidden></audio>
-        <div class="transport-bar">
-          <button type="button" id="sp-play" class="btn btn-sm" disabled>Play</button>
-          <span id="sp-time" class="transport-time">0:00 / 0:00</span>
-          <span id="sp-meta" class="transport-meta">Click waveform to seek</span>
-          <a id="sp-download" class="btn btn-sm btn-ghost" download="speech.mp3" hidden>Download</a>
+        <div class="stage-wave">
+          <canvas id="sp-waveform" class="waveform-canvas" height="108" aria-label="Generated speech waveform"></canvas>
+          <audio id="sp-audio" hidden></audio>
+        </div>
+        <div class="stage-foot">
+          <div class="stage-foot-left">
+            <button type="button" id="sp-play" class="btn btn-sm" disabled>Play</button>
+            <span id="sp-time" class="transport-time">0:00 / 0:00</span>
+          </div>
+          <div class="stage-foot-right">
+            <span id="sp-meta" class="section-meta">Click waveform to seek</span>
+            <a id="sp-download" class="btn btn-sm btn-ghost" download="speech.mp3" hidden>Download</a>
+          </div>
         </div>
       </div>
 
@@ -284,7 +290,7 @@
       <div class="page-header">
         <div>
           <h1 id="kaldi-title" class="page-title">Pronunciation</h1>
-          <p class="page-lead">Practice Mandarin tones or test local voice search.</p>
+          <p class="page-lead">Practice Mandarin tones and local voice search with Kaldi.</p>
         </div>
         <div class="segment" id="ka-mode-seg" role="tablist" aria-label="Pronunciation mode">
           <button type="button" class="segment-btn active" data-kamode="practice">Practice</button>
@@ -309,30 +315,40 @@
         </div>
       </div>
 
-      <div id="ka-phrase-bar" class="chip-row" style="margin-bottom:24px"></div>
-
-      <section id="ka-studio-card" class="phrase-stage grid-surface">
+      <section id="ka-studio-card" class="studio-stage">
         <canvas id="ka-ripple" class="dot-ripple-canvas" aria-hidden="true"></canvas>
 
-        <div id="ka-practice-head" class="phrase-stage-top">
-          <div>
-            <div id="ka-hanzi" class="phrase-hanzi" lang="zh-CN">我不知道</div>
-            <div id="ka-pinyin" class="phrase-pinyin">wǒ bù zhī dào</div>
-            <div id="ka-english" class="phrase-en">I don’t know</div>
-            <div id="ka-note" class="phrase-tip"></div>
-          </div>
-          <div>
-            <button type="button" id="ka-listen" class="btn">Listen</button>
+        <div id="ka-practice-bar" class="stage-bar stage-bar-split">
+          <div id="ka-phrase-bar" class="segment" role="tablist" aria-label="Practice phrases"></div>
+          <div class="stage-bar-actions">
+            <button type="button" id="ka-listen" class="btn btn-sm btn-ghost">Listen</button>
             <audio id="ka-ref-audio" preload="none" hidden></audio>
           </div>
         </div>
 
-        <div id="ka-transcribe-head" hidden>
-          <div style="font-size:36px;font-weight:700;letter-spacing:-0.03em;color:var(--strong)">Speak in Mandarin</div>
-          <p class="phrase-en">Uses the same unconstrained speech recognizer as Sigoo voice search.</p>
+        <div id="ka-transcribe-bar" class="stage-bar stage-bar-split" hidden>
+          <span class="section-meta">Mandarin speech recognition</span>
+          <span class="section-meta">Kaldi voice search</span>
         </div>
 
-        <div id="ka-custom-head" style="display:grid;grid-template-columns:1fr 1fr;gap:16px" hidden>
+        <div id="ka-custom-bar" class="stage-bar stage-bar-split" hidden>
+          <span class="section-meta">Custom alignment</span>
+          <span class="section-meta">Kaldi phoneme sequence</span>
+        </div>
+
+        <div id="ka-practice-head" class="phrase-body">
+          <div id="ka-hanzi" class="phrase-hanzi" lang="zh-CN">我不知道</div>
+          <div id="ka-pinyin" class="phrase-pinyin">wǒ bù zhī dào</div>
+          <div id="ka-english" class="phrase-en">I don’t know</div>
+          <div id="ka-note" class="phrase-tip"></div>
+        </div>
+
+        <div id="ka-transcribe-head" class="phrase-body" hidden>
+          <div class="phrase-mode-title">Speak in Mandarin</div>
+          <p class="phrase-en">Uses the same unconstrained Kaldi recognizer as Sigoo voice search.</p>
+        </div>
+
+        <div id="ka-custom-head" class="custom-body" hidden>
           <div>
             <label for="ka-custom-text" class="section-meta" style="display:block;margin-bottom:8px">Expected text</label>
             <input id="ka-custom-text" class="input" value="你好">
@@ -343,9 +359,12 @@
           </div>
         </div>
 
-        <div>
-          <canvas id="ka-waveform" class="waveform-canvas" height="112" aria-label="Microphone waveform"></canvas>
-          <div class="transport-bar">
+        <div class="stage-wave stage-wave-bordered">
+          <canvas id="ka-waveform" class="waveform-canvas waveform-compact" height="80" aria-label="Microphone waveform"></canvas>
+        </div>
+
+        <div class="stage-foot">
+          <div class="stage-foot-left">
             <button type="button" id="ka-record" class="btn btn-primary btn-lg record-btn">
               <span class="rec-dot" aria-hidden="true"></span>
               <span id="ka-record-label">Record</span>
@@ -356,11 +375,13 @@
             <button type="button" id="ka-play-take" class="btn btn-sm btn-ghost" hidden>Play Take</button>
             <button type="button" id="ka-rescore" class="btn btn-sm btn-ghost" hidden>Re-analyze</button>
             <audio id="ka-playback" hidden></audio>
-            <label id="ka-transcribe-opt" class="transport-meta" style="display:inline-flex;align-items:center;gap:7px;cursor:pointer">
+          </div>
+          <div class="stage-foot-right">
+            <label id="ka-transcribe-opt" class="section-meta inline-check">
               <input id="ka-include-transcript" type="checkbox" checked> Include transcript
             </label>
+            <span id="ka-msg" class="section-meta" role="status">Space to record · Drop audio</span>
           </div>
-          <p id="ka-msg" class="section-meta" style="margin-top:12px" role="status">Press Space to record, or drop an audio file.</p>
         </div>
       </section>
 
@@ -439,43 +460,45 @@
         </div>
       </div>
 
-      <form id="tr-form" class="translate-stage dot-surface">
+      <form id="tr-form" class="studio-stage">
         <canvas id="tr-ripple" class="dot-ripple-canvas" aria-hidden="true"></canvas>
 
-        <div class="translate-bar">
+        <div class="stage-bar translate-bar">
           <select id="tr-source" class="select" aria-label="Source language"></select>
           <button type="button" id="tr-swap" class="btn btn-sm btn-ghost" title="Swap languages" aria-label="Swap languages">⇄</button>
           <select id="tr-target" class="select" aria-label="Target language"></select>
         </div>
 
         <div class="translate-panes">
-          <div class="translate-pane">
-            <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="stage-pane">
+            <div class="stage-pane-head">
               <label for="tr-input" class="section-meta">Source</label>
               <span id="tr-chars" class="section-meta">0 / 2000</span>
             </div>
-            <textarea id="tr-input" maxlength="2000" required placeholder="输入中文或任意语言 / Enter text…"></textarea>
+            <textarea id="tr-input" class="stage-textarea" maxlength="2000" required placeholder="输入中文或任意语言 / Enter text…"></textarea>
           </div>
-          <div class="translate-pane">
-            <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="stage-pane">
+            <div class="stage-pane-head">
               <label for="tr-output" class="section-meta">Translation</label>
               <div style="display:flex;gap:8px">
                 <button type="button" id="tr-speak" class="btn btn-sm btn-ghost" disabled>Speak</button>
                 <button type="button" id="tr-copy" class="btn btn-sm btn-ghost" disabled>Copy</button>
               </div>
             </div>
-            <textarea id="tr-output" readonly placeholder="Translation appears here…"></textarea>
+            <textarea id="tr-output" class="stage-textarea" readonly placeholder="Translation appears here…"></textarea>
           </div>
         </div>
 
-        <div class="translate-foot">
+        <div class="stage-foot">
           <div class="segment" id="tr-beams-seg" role="radiogroup" aria-label="Quality">
             <button type="button" class="segment-btn" data-beams="1">Fast</button>
             <button type="button" class="segment-btn active" data-beams="4">Balanced</button>
             <button type="button" class="segment-btn" data-beams="8">Best</button>
           </div>
-          <span id="tr-form-status" class="section-meta"></span>
-          <button type="submit" id="tr-submit" class="btn btn-primary btn-lg">Translate</button>
+          <div class="stage-foot-right">
+            <span id="tr-form-status" class="section-meta"></span>
+            <button type="submit" id="tr-submit" class="btn btn-primary btn-lg">Translate</button>
+          </div>
         </div>
       </form>
 

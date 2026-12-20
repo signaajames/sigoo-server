@@ -524,9 +524,9 @@
   }
 
   $('sp-voice-filters').addEventListener('click', e => {
-    const chip = e.target.closest('[data-vfilter]'); if (!chip) return;
-    voiceFilter = chip.dataset.vfilter;
-    $('sp-voice-filters').querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c === chip));
+    const btn = e.target.closest('[data-vfilter]'); if (!btn) return;
+    voiceFilter = btn.dataset.vfilter;
+    $('sp-voice-filters').querySelectorAll('.segment-btn').forEach(c => c.classList.toggle('active', c === btn));
     renderVoiceSelect();
   });
   $('sp-voice-search').addEventListener('input', renderVoiceSelect);
@@ -662,8 +662,10 @@
   function setKaldiMode(mode) {
     ka.mode = mode;
     $('ka-mode-seg').querySelectorAll('.segment-btn').forEach(b => b.classList.toggle('active', b.dataset.kamode === mode));
+    $('ka-practice-bar').hidden = mode !== 'practice';
+    $('ka-transcribe-bar').hidden = mode !== 'transcribe';
+    $('ka-custom-bar').hidden = mode !== 'custom';
     $('ka-practice-head').hidden = mode !== 'practice';
-    $('ka-phrase-bar').hidden = mode !== 'practice';
     $('ka-transcribe-head').hidden = mode !== 'transcribe';
     $('ka-custom-head').hidden = mode !== 'custom';
     $('ka-transcribe-opt').hidden = mode === 'transcribe';
@@ -690,8 +692,9 @@
 
   function renderPhraseBar() {
     $('ka-phrase-bar').replaceChildren(...ka.phrases.map(p => {
-      const b = el('button', `${p.chinese} · ${p.english}`, `chip ${p.id === ka.selected?.id ? 'active' : ''}`);
+      const b = el('button', p.chinese, `segment-btn ${p.id === ka.selected?.id ? 'active' : ''}`);
       b.type = 'button';
+      b.title = p.english;
       b.addEventListener('click', () => { if (!ka.busy && !ka.recording) selectPhrase(p); });
       return b;
     }));
@@ -703,6 +706,7 @@
     renderTonePinyin($('ka-pinyin'), p.pinyin);
     $('ka-english').textContent = p.english;
     $('ka-note').textContent = p.note || '';
+    $('ka-note').hidden = !p.note;
     $('ka-ref-audio').src = `/kaldi/assets/audio/${encodeURIComponent(p.id)}.wav`;
     renderPhraseBar();
     renderKaldiPlaceholders();
