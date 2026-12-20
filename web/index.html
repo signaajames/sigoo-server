@@ -6,13 +6,15 @@
   <meta name="theme-color" content="#000000">
   <meta name="application-name" content="Sigoo Speech Server">
   <title>Sigoo Server</title>
-  <link rel="stylesheet" href="/web/styles.css?v=11">
-  <script defer src="/web/effects.js?v=11"></script>
-  <script defer src="/web/logs.js?v=11"></script>
-  <script defer src="/web/app.js?v=11"></script>
+  <link rel="stylesheet" href="/web/styles.css?v=12">
+  <script defer src="/web/effects.js?v=12"></script>
+  <script defer src="/web/logs.js?v=12"></script>
+  <script defer src="/web/app.js?v=12"></script>
 </head>
 <body>
-  <div class="dot-backdrop" aria-hidden="true"></div>
+  <div class="dot-backdrop" aria-hidden="true">
+    <canvas id="dot-canvas" class="dot-canvas"></canvas>
+  </div>
 
   <!-- Minimal Floating Navigation -->
   <header class="topbar">

@@ -103,6 +103,8 @@
     document.querySelectorAll('[data-set-theme]').forEach(b => b.classList.toggle('active', b.dataset.setTheme === uiPrefs.theme));
     document.querySelectorAll('[data-set-accent]').forEach(b => b.classList.toggle('active', b.dataset.setAccent === uiPrefs.accent));
     document.querySelectorAll('[data-set-grid]').forEach(b => b.classList.toggle('active', b.dataset.setGrid === uiPrefs.grid));
+    dotBackdrop?.rebuild();
+    dotBackdrop?.setMode(uiPrefs.grid);
     spWave?.render();
     kaWave?.render();
   }
@@ -182,7 +184,8 @@
   /* ------------------------------------------------------------------ *
    * Visual Effects
    * ------------------------------------------------------------------ */
-  const { DotRipple, WaveformView } = window.SigooEffects;
+  const { DotBackdrop, DotRipple, WaveformView } = window.SigooEffects;
+  const dotBackdrop = new DotBackdrop($('dot-canvas'));
   const ovRipple = new DotRipple($('ov-ripple'));
   const spRipple = new DotRipple($('sp-ripple'));
   const kaRipple = new DotRipple($('ka-ripple'));

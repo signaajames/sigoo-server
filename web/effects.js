@@ -3,6 +3,132 @@
 
 (() => {
   /* ------------------------------------------------------------------ *
+   * 0. DotBackdrop: native-refresh-rate subpixel-smooth dot field
+   * ------------------------------------------------------------------ */
+  class DotBackdrop {
+    constructor(canvas) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.tile = document.createElement('canvas');
+      this.mode = 'static';
+      this.spacing = 24;
+      this.speed = 11; // CSS px/sec per axis
+      this.width = 0;
+      this.height = 0;
+      this.dpr = 1;
+      this.raf = 0;
+      this.start = performance.now();
+      this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.addEventListener('resize', () => this.rebuild());
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) this._stop();
+        else if (this.mode === 'drift' && !this.reduced) this._start();
+      });
+      this.rebuild();
+    }
+
+    setMode(mode) {
+      const next = mode || 'static';
+      if (next === 'drift' && this.mode === 'drift' && this.raf) return;
+      this.mode = next;
+      this._stop();
+      if (this.mode === 'off') {
+        if (this.ctx) this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        return;
+      }
+      if (!this.width) this.rebuild();
+      if (this.mode === 'drift' && !this.reduced) {
+        this.start = performance.now();
+        this._start();
+      } else {
+        this._draw(0, 0);
+      }
+    }
+
+    rebuild() {
+      this.width = window.innerWidth;
+      this.height = window.innerHeight;
+      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.canvas.width = Math.max(1, Math.round(this.width * this.dpr));
+      this.canvas.height = Math.max(1, Math.round(this.height * this.dpr));
+
+      const s = this.spacing;
+      const tileW = this.width + s * 2;
+      const tileH = this.height + s * 2;
+      this.tileW = tileW;
+      this.tileH = tileH;
+      this.tile.width = Math.max(1, Math.round(tileW * this.dpr));
+      this.tile.height = Math.max(1, Math.round(tileH * this.dpr));
+
+      const tctx = this.tile.getContext('2d');
+      if (!tctx) return;
+      tctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      tctx.clearRect(0, 0, tileW, tileH);
+
+      const dotColor = getComputedStyle(document.documentElement).getPropertyValue('--dot').trim() || 'rgba(255,255,255,0.12)';
+
+      // Band-limited soft dot sprite prevents brightness shimmer at subpixel offsets.
+      const sprite = document.createElement('canvas');
+      const sr = 3;
+      sprite.width = Math.ceil(sr * 2 * this.dpr);
+      sprite.height = Math.ceil(sr * 2 * this.dpr);
+      const sctx = sprite.getContext('2d');
+      sctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      const grad = sctx.createRadialGradient(sr, sr, 0, sr, sr, 1.85);
+      grad.addColorStop(0, dotColor);
+      grad.addColorStop(0.55, dotColor);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      sctx.fillStyle = grad;
+      sctx.fillRect(0, 0, sr * 2, sr * 2);
+
+      for (let y = s / 2; y < tileH; y += s) {
+        for (let x = s / 2; x < tileW; x += s) {
+          tctx.drawImage(sprite, x - sr, y - sr, sr * 2, sr * 2);
+        }
+      }
+
+      if (this.mode === 'off') {
+        if (this.ctx) this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      } else if (this.mode === 'drift' && !this.reduced) {
+        if (!this.raf) this._start();
+      } else {
+        this._draw(0, 0);
+      }
+    }
+
+    _draw(ox, oy) {
+      const ctx = this.ctx;
+      if (!ctx || !this.width) return;
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      ctx.clearRect(0, 0, this.width, this.height);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(this.tile, -ox, -oy, this.tileW, this.tileH);
+    }
+
+    _start() {
+      if (this.raf) return;
+      const step = now => {
+        if (this.mode !== 'drift' || document.hidden) {
+          this.raf = 0;
+          return;
+        }
+        const offset = (((now - this.start) / 1000) * this.speed) % this.spacing;
+        this._draw(offset, offset);
+        this.raf = requestAnimationFrame(step);
+      };
+      this.raf = requestAnimationFrame(step);
+    }
+
+    _stop() {
+      if (this.raf) {
+        cancelAnimationFrame(this.raf);
+        this.raf = 0;
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------------ *
    * 1. DotRipple: organic 3-lobed rings of softly lit dots on a canvas
    * ------------------------------------------------------------------ */
   class DotRipple {
@@ -292,5 +418,5 @@
     }
   }
 
-  window.SigooEffects = { DotRipple, WaveformView };
+  window.SigooEffects = { DotBackdrop, DotRipple, WaveformView };
 })();
