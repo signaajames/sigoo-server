@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#000000">
   <meta name="application-name" content="Sigoo Speech Server">
   <title>Sigoo Server</title>
-  <link rel="stylesheet" href="/web/styles.css?v=8">
-  <script defer src="/web/effects.js?v=8"></script>
-  <script defer src="/web/logs.js?v=8"></script>
-  <script defer src="/web/app.js?v=8"></script>
+  <link rel="stylesheet" href="/web/styles.css?v=9">
+  <script defer src="/web/effects.js?v=9"></script>
+  <script defer src="/web/logs.js?v=9"></script>
+  <script defer src="/web/app.js?v=9"></script>
 </head>
 <body>
   <div class="dot-backdrop" aria-hidden="true"></div>
@@ -33,10 +33,7 @@
 
     <nav class="nav-pill" aria-label="Workspace navigation">
       <button type="button" class="nav-tab" data-route="overview">Overview</button>
-      <button type="button" class="nav-tab" data-route="models">
-        <span>Models</span>
-        <span id="nav-models-badge" class="nav-badge" hidden></span>
-      </button>
+      <button type="button" class="nav-tab" data-route="models">Models</button>
       <button type="button" class="nav-tab" data-route="speech">Speech</button>
       <button type="button" class="nav-tab" data-route="kaldi">Pronunciation</button>
       <button type="button" class="nav-tab" data-route="translation">Translate</button>
@@ -71,7 +68,7 @@
       </div>
     </div>
     <div>
-      <span class="popover-label">Dot Field</span>
+      <span class="popover-label">Background dots</span>
       <div class="swatch-row">
         <button type="button" class="swatch-btn" data-set-grid="static">Still</button>
         <button type="button" class="swatch-btn" data-set-grid="drift">Drift</button>
@@ -96,7 +93,7 @@
 
         <h1 id="ov-title" class="overview-title">Sigoo Server</h1>
         <p id="ov-copy" class="overview-sub">
-          Local speech, pronunciation, and translation ready for Sigoo.
+          Local speech, pronunciation, and translation for Sigoo.
         </p>
 
         <div class="connect-bar">
@@ -123,7 +120,7 @@
           <div class="engine-row" data-route="speech" role="button" tabindex="0">
             <div>
               <div class="engine-row-name">Kokoro</div>
-              <div class="engine-row-sub">Speech synthesis · 103 voices</div>
+              <div class="engine-row-sub">Chinese and English speech · 103 voices</div>
             </div>
             <span id="ov-kokoro-state" class="state-text">—</span>
             <span class="engine-row-arrow">→</span>
@@ -132,7 +129,7 @@
           <div class="engine-row" data-route="kaldi" role="button" tabindex="0">
             <div>
               <div class="engine-row-name">Kaldi</div>
-              <div class="engine-row-sub">Pronunciation scoring &amp; voice search</div>
+              <div class="engine-row-sub">Pronunciation scoring and voice search</div>
             </div>
             <span id="ov-kaldi-state" class="state-text">—</span>
             <span class="engine-row-arrow">→</span>
@@ -163,17 +160,17 @@
       <div class="page-header">
         <div>
           <h1 id="models-title" class="page-title">Models</h1>
-          <p id="models-disk-summary" class="page-lead">Download or remove local models — ready immediately with no restart.</p>
+          <p id="models-disk-summary" class="page-lead">Manage local models — changes take effect immediately with no restart.</p>
         </div>
-        <button type="button" id="install-core-btn" class="btn btn-primary btn-lg">Download Missing</button>
+        <button type="button" id="install-core-btn" class="btn btn-primary btn-lg">Download missing</button>
       </div>
 
       <div id="models-stack" class="model-stack"></div>
 
       <section class="section">
         <div class="section-head">
-          <h2 class="section-title">Idle auto-unload</h2>
-          <span class="section-meta">Frees GPU and CPU memory automatically</span>
+          <h2 class="section-title">Auto-unload</h2>
+          <span class="section-meta">Unload inactive models to free GPU and CPU memory</span>
         </div>
         <div id="idle-list" class="idle-list"></div>
       </section>
@@ -186,7 +183,7 @@
       <div class="page-header">
         <div>
           <h1 id="speech-title" class="page-title">Speech</h1>
-          <p class="page-lead">Natural Chinese and English audio with Kokoro.</p>
+          <p class="page-lead">Chinese and English speech synthesis with Kokoro.</p>
         </div>
         <div class="chip-row">
           <button type="button" class="chip" data-sp-sample="你好，我是 Sigoo。">你好，我是 Sigoo。</button>
@@ -196,16 +193,16 @@
       </div>
 
       <div id="sp-missing-banner" class="banner warn" hidden>
-        <span>Kokoro-82M is not downloaded yet (~385 MB).</span>
+        <span>Kokoro-82M isn’t downloaded yet (~385 MB).</span>
         <button type="button" class="btn btn-sm btn-primary" data-quick-install="kokoro">Download</button>
       </div>
       <div id="sp-error" class="banner danger" role="alert" hidden></div>
 
       <div class="worker-strip">
         <div class="worker-strip-left">
-          <span id="sp-state-text" class="state-text">Sleeping</span>
+          <span id="sp-state-text" class="state-text">Standby</span>
           <span>Memory <strong id="sp-vram">0 MB</strong></span>
-          <span>Idle <strong id="sp-idle">—</strong></span>
+          <span>Auto-unload <strong id="sp-idle">—</strong></span>
         </div>
         <div class="worker-strip-actions">
           <button type="button" id="sp-load" class="btn btn-sm btn-ghost">Load</button>
@@ -234,7 +231,7 @@
             <label for="sp-text" class="section-meta">Text</label>
             <span id="sp-chars" class="section-meta">0 / 500</span>
           </div>
-          <textarea id="sp-text" class="stage-textarea" maxlength="500" required placeholder="输入中文或英文 / Type text to speak…"></textarea>
+          <textarea id="sp-text" class="stage-textarea" maxlength="500" required placeholder="Enter Chinese or English text to speak…"></textarea>
         </div>
 
         <div class="stage-foot">
@@ -266,7 +263,7 @@
             <span id="sp-time" class="transport-time">0:00 / 0:00</span>
           </div>
           <div class="stage-foot-right">
-            <span id="sp-meta" class="section-meta">Click waveform to seek</span>
+            <span id="sp-meta" class="section-meta">Generate speech to preview waveform</span>
             <a id="sp-download" class="btn btn-sm btn-ghost" download="speech.mp3" hidden>Download</a>
           </div>
         </div>
@@ -299,18 +296,18 @@
       </div>
 
       <div id="ka-missing-banner" class="banner warn" hidden>
-        <span>Kaldi Mandarin model or native engine is not ready yet.</span>
+        <span>Kaldi model or CPU engine isn’t ready yet.</span>
         <button type="button" class="btn btn-sm btn-primary" data-route="models">Open Models</button>
       </div>
 
       <div class="worker-strip">
         <div class="worker-strip-left">
-          <span id="ka-worker-state" class="state-text">Sleeping</span>
+          <span id="ka-worker-state" class="state-text">Standby</span>
           <span>Memory <strong id="ka-ram">0 MB</strong></span>
-          <span>Idle <strong id="ka-idle">—</strong></span>
+          <span>Auto-unload <strong id="ka-idle">—</strong></span>
         </div>
         <div class="worker-strip-actions">
-          <button type="button" id="ka-unload" class="btn btn-sm btn-ghost">Release CPU</button>
+          <button type="button" id="ka-unload" class="btn btn-sm btn-ghost">Unload</button>
         </div>
       </div>
 
@@ -344,16 +341,16 @@
 
         <div id="ka-transcribe-head" class="phrase-body" hidden>
           <div class="phrase-mode-title">Speak in Mandarin</div>
-          <p class="phrase-en">Uses the same unconstrained Kaldi recognizer as Sigoo voice search.</p>
+          <p class="phrase-en">Tests the same local Kaldi recognizer used by Sigoo voice search.</p>
         </div>
 
         <div id="ka-custom-head" class="custom-body" hidden>
           <div>
-            <label for="ka-custom-text" class="section-meta" style="display:block;margin-bottom:8px">Expected text</label>
+            <label for="ka-custom-text" class="section-meta" style="display:block;margin-bottom:8px">Expected phrase</label>
             <input id="ka-custom-text" class="input" value="你好">
           </div>
           <div>
-            <label for="ka-custom-phones" class="section-meta" style="display:block;margin-bottom:8px">Kaldi phones</label>
+            <label for="ka-custom-phones" class="section-meta" style="display:block;margin-bottom:8px">Kaldi phonemes</label>
             <input id="ka-custom-phones" class="input mono" value="n i_2 h ao_3">
           </div>
         </div>
@@ -379,7 +376,7 @@
             <label id="ka-transcribe-opt" class="section-meta inline-check">
               <input id="ka-include-transcript" type="checkbox" checked> Include transcript
             </label>
-            <span id="ka-msg" class="section-meta" role="status">Space to record · Drop audio</span>
+            <span id="ka-msg" class="section-meta" role="status">Space to record · Drop an audio file</span>
           </div>
         </div>
       </section>
@@ -387,7 +384,7 @@
       <section class="section">
         <div class="section-head">
           <h2 id="ka-feedback-title" class="section-title">Feedback</h2>
-          <span id="ka-feedback-summary" class="section-meta">Awaiting recording</span>
+          <span id="ka-feedback-summary" class="section-meta">Record or upload audio to see feedback</span>
         </div>
 
         <div id="ka-transcript-card" class="transcript-card" hidden>
@@ -404,7 +401,7 @@
 
         <div id="ka-inspector" hidden style="margin-top:28px">
           <details class="calm-details">
-            <summary>Analysis files &amp; matrices</summary>
+            <summary>Technical details &amp; matrices</summary>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0">
               <a id="ka-zip" class="btn btn-sm" download>Download ZIP</a>
               <a id="ka-json-link" class="btn btn-sm btn-ghost" target="_blank" rel="noopener">JSON</a>
@@ -442,16 +439,16 @@
       </div>
 
       <div id="tr-missing-banner" class="banner warn" hidden>
-        <span>NLLB-200 600M is not downloaded yet (~2.4 GB).</span>
+        <span>NLLB-200 isn’t downloaded yet (~2.4 GB).</span>
         <button type="button" class="btn btn-sm btn-primary" data-quick-install="nllb">Download</button>
       </div>
       <div id="tr-error" class="banner danger" role="alert" hidden></div>
 
       <div class="worker-strip">
         <div class="worker-strip-left">
-          <span id="tr-state-text" class="state-text">Sleeping</span>
+          <span id="tr-state-text" class="state-text">Standby</span>
           <span>Memory <strong id="tr-vram">0 MB</strong></span>
-          <span>Idle <strong id="tr-idle">—</strong></span>
+          <span>Auto-unload <strong id="tr-idle">—</strong></span>
         </div>
         <div class="worker-strip-actions">
           <button type="button" id="tr-load" class="btn btn-sm btn-ghost">Load</button>
@@ -474,7 +471,7 @@
               <label for="tr-input" class="section-meta">Source</label>
               <span id="tr-chars" class="section-meta">0 / 2000</span>
             </div>
-            <textarea id="tr-input" class="stage-textarea" maxlength="2000" required placeholder="输入中文或任意语言 / Enter text…"></textarea>
+            <textarea id="tr-input" class="stage-textarea" maxlength="2000" required placeholder="Enter text to translate…"></textarea>
           </div>
           <div class="stage-pane">
             <div class="stage-pane-head">
@@ -484,7 +481,7 @@
                 <button type="button" id="tr-copy" class="btn btn-sm btn-ghost" disabled>Copy</button>
               </div>
             </div>
-            <textarea id="tr-output" class="stage-textarea" readonly placeholder="Translation appears here…"></textarea>
+            <textarea id="tr-output" class="stage-textarea" readonly placeholder="Translation will appear here…"></textarea>
           </div>
         </div>
 

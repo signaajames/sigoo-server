@@ -150,11 +150,11 @@ class ModelManager:
         installed = checkpoint.is_file() and config.is_file() and len(voices) > 0
         return {
             'id': 'kokoro',
-            'name': 'Kokoro-82M v1.1-zh',
+            'name': 'Kokoro-82M',
             'category': 'speech',
             'kind': 'model',
             'sigoo_feature': 'Word & sentence pronunciation (/tts)',
-            'description': 'Fast Chinese and English neural speech synthesis with 103 built-in voice packs (24 kHz).',
+            'description': 'Chinese and English neural speech synthesis with 103 built-in voices.',
             'source': 'hexgrad/Kokoro-82M-v1.1-zh',
             'license': 'Apache 2.0',
             'estimated_bytes': 385 * 1024 * 1024,
@@ -163,7 +163,7 @@ class ModelManager:
             'path': str(model_dir),
             'external': not _is_within(model_dir, self.root),
             'removable': _is_within(model_dir, self.root) and model_dir.exists(),
-            'details': f'{len(voices)} voice packs' if installed else 'Not downloaded',
+            'details': f'{len(voices)} voices' if installed else 'Not downloaded',
             'requirements': [],
         }
 
@@ -174,11 +174,11 @@ class ModelManager:
         langs = len(translation.language_codes()) if installed else 0
         return {
             'id': 'nllb',
-            'name': 'NLLB-200 Distilled 600M',
+            'name': 'NLLB-200',
             'category': 'translation',
             'kind': 'model',
             'sigoo_feature': 'Offline fallback translation (/translate)',
-            'description': 'Local 200-language neural translator used by Sigoo when no cloud AI key is configured.',
+            'description': 'Offline neural translation across 202 languages.',
             'source': 'facebook/nllb-200-distilled-600M',
             'license': 'CC-BY-NC 4.0',
             'estimated_bytes': 2460 * 1024 * 1024,
@@ -187,7 +187,7 @@ class ModelManager:
             'path': str(model_dir),
             'external': not _is_within(model_dir, self.root),
             'removable': _is_within(model_dir, self.root) and model_dir.exists(),
-            'details': f'{langs} languages ready' if installed else 'Not downloaded',
+            'details': f'{langs} languages' if installed else 'Not downloaded',
             'requirements': [],
         }
 
@@ -203,13 +203,21 @@ class ModelManager:
         managed_root = self.root / 'models/kaldi/aidatatang_asr'
         disk_target = model_dir.parents[2] if installed and len(model_dir.parents) >= 3 else managed_root
         external = installed and not _is_within(disk_target, self.root)
+        if installed and external:
+            rel = os.path.relpath(disk_target, self.root)
+            loc = rel if not rel.startswith('../../..') else disk_target.name
+            details = f'Managed externally ({loc})'
+        elif installed:
+            details = 'Managed locally'
+        else:
+            details = 'Not downloaded'
         return {
             'id': 'kaldi_model',
-            'name': 'Kaldi Mandarin TDNN Model',
+            'name': 'Kaldi Mandarin Model',
             'category': 'kaldi',
             'kind': 'model',
             'sigoo_feature': 'Speaking practice & voice search (/kaldi/score)',
-            'description': 'DataTang 1,505h Mandarin TDNN chain acoustic model for forced alignment, GOP, and transcription.',
+            'description': 'Mandarin acoustic model for pronunciation scoring and local voice search.',
             'source': 'kaldi-asr.org/models/m10',
             'license': 'Apache 2.0',
             'estimated_bytes': 245 * 1024 * 1024,
@@ -218,7 +226,7 @@ class ModelManager:
             'path': str(model_dir),
             'external': external,
             'removable': (not external) and managed_root.exists(),
-            'details': 'External sibling model detected' if (installed and external) else ('Installed' if installed else 'Not downloaded'),
+            'details': details,
             'requirements': [],
         }
 
@@ -233,16 +241,20 @@ class ModelManager:
         missing_tools = [t for t in ('git', 'cmake', 'ninja', 'g++') if not shutil.which(t)]
         external = kaldi_root.exists() and not _is_within(kaldi_root, self.root)
         has_blas = (self.root / 'vendor/openblas/usr/lib/libopenblas.so').is_file()
-        details = 'Ready' + (' · OpenBLAS' if has_blas else ' · system BLAS') if installed else (
-            f'Needs: {", ".join(missing_tools)}' if missing_tools else 'Ready to build from source'
-        )
+        blas_label = 'OpenBLAS' if has_blas else 'system BLAS'
+        if installed:
+            details = f'External Kaldi tools · {blas_label}' if external else f'Built locally · {blas_label}'
+        elif missing_tools:
+            details = f'Missing build tools: {", ".join(missing_tools)}'
+        else:
+            details = 'Ready to build (5–15 min once)'
         return {
             'id': 'kaldi_engine',
-            'name': 'Kaldi Native CPU Engine',
+            'name': 'Kaldi CPU Engine',
             'category': 'kaldi',
             'kind': 'build',
             'sigoo_feature': 'Resident C++ inference worker for Kaldi',
-            'description': 'Builds required Kaldi CPU tools and the resident C++ worker (takes 5–15 min once on a fresh OS).',
+            'description': 'Native C++ worker for local pronunciation analysis and speech recognition.',
             'source': 'github.com/kaldi-asr/kaldi',
             'license': 'Apache 2.0',
             'estimated_bytes': 120 * 1024 * 1024,
@@ -287,6 +299,91 @@ class ModelManager:
             if item['id'] == component_id:
                 return item
         return None
+
+    def verify_component(self, component_id: str):
+        """Read-only file integrity check. Never downloads or modifies disk."""
+        info = self.get_component(component_id)
+        if info is None:
+            raise KeyError(f'Unknown component: {component_id}')
+
+        def nonempty(path: Path) -> bool:
+            try:
+                return path.is_file() and path.stat().st_size > 0
+            except OSError:
+                return False
+
+        checked = 0
+        missing = []
+
+        if component_id == 'kokoro':
+            model_dir = kokoro_tts.MODEL_DIR
+            for rel in (kokoro_tts.CHECKPOINT, 'config.json'):
+                if nonempty(model_dir / rel):
+                    checked += 1
+                else:
+                    missing.append(rel)
+            voices = [p for p in kokoro_tts.VOICES_DIR.glob('*.pt') if nonempty(p)] if kokoro_tts.VOICES_DIR.is_dir() else []
+            if voices:
+                checked += len(voices)
+            else:
+                missing.append('voices/*.pt')
+        elif component_id == 'nllb':
+            model_dir = translation.MODEL_DIR
+            for rel in ('config.json', 'special_tokens_map.json'):
+                if nonempty(model_dir / rel):
+                    checked += 1
+                else:
+                    missing.append(rel)
+            if nonempty(model_dir / 'pytorch_model.bin') or nonempty(model_dir / 'model.safetensors'):
+                checked += 1
+            else:
+                missing.append('model weights')
+            for rel in ('tokenizer.json', 'sentencepiece.bpe.model', 'tokenizer_config.json'):
+                if nonempty(model_dir / rel):
+                    checked += 1
+        elif component_id == 'kaldi_model':
+            model_dir = kaldi_engine.resolve_model_dir()
+            mfcc_conf = model_dir.parents[2] / 'conf/mfcc_hires.conf' if len(model_dir.parents) >= 3 else Path('/nonexistent')
+            checks = [
+                ('final.mdl', model_dir / 'final.mdl'),
+                ('conf/mfcc_hires.conf', mfcc_conf),
+                ('tree', model_dir / 'tree'),
+                ('phones.txt', model_dir / 'phones.txt'),
+                ('graph/HCLG.fst', model_dir / 'graph/HCLG.fst'),
+                ('graph/words.txt', model_dir / 'graph/words.txt'),
+                ('graph/phones/disambig.int', model_dir / 'graph/phones/disambig.int'),
+            ]
+            for label, path in checks:
+                if nonempty(path):
+                    checked += 1
+                else:
+                    missing.append(label)
+        elif component_id == 'kaldi_engine':
+            kaldi_root = kaldi_engine.resolve_kaldi_root()
+            checks = [('kaldi-native', self.root / 'build/kaldi-native')]
+            for name in ('compile-train-graphs-without-lexicon', 'align-compiled-mapped', 'ali-to-phones', 'compute-gop'):
+                checks.append((name, kaldi_root / 'build/src/bin' / name))
+            for label, path in checks:
+                if nonempty(path):
+                    checked += 1
+                else:
+                    missing.append(label)
+
+        ok = len(missing) == 0 and checked > 0
+        summary = (
+            f'{info["name"]}: {checked} files intact'
+            if ok
+            else f'{info["name"]}: missing {", ".join(missing[:3])}'
+        )
+        return {
+            'id': component_id,
+            'name': info['name'],
+            'ok': ok,
+            'external': info['external'],
+            'checked_files': checked,
+            'missing_files': missing,
+            'summary': summary,
+        }
 
     def start_install(self, component_id: str):
         info = self.get_component(component_id)

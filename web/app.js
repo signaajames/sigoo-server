@@ -258,33 +258,26 @@
     const readyCount = [caps.pronunciation, caps.speaking, caps.translation].filter(Boolean).length;
 
     $('ov-copy').textContent = readyCount === 3
-      ? 'Local speech, pronunciation, and translation ready for Sigoo.'
+      ? 'Local speech, pronunciation, and translation for Sigoo.'
       : readyCount > 0
         ? `${readyCount} of 3 local engines ready. Download the rest in Models.`
-        : 'Server is running. Open Models to download Kokoro, Kaldi, or NLLB-200.';
+        : 'Server is online. Open Models to download Kokoro, Kaldi, or NLLB-200.';
 
     updateAddressBar();
 
-    const missing = setup.components.filter(c => !c.installed).length;
-    const activeDl = setup.components.some(c => ['downloading', 'building', 'extracting'].includes(c.task?.state));
-    const badge = $('nav-models-badge');
-    badge.hidden = !activeDl && missing === 0;
-    badge.textContent = activeDl ? '…' : String(missing);
-
-    // 3 quiet text states (no pill spam!)
     const kInst = byId.kokoro?.installed;
     if (!kInst) setStateText($('ov-kokoro-state'), 'Not installed', 'warn');
-    else if (kokoro.model_loaded) setStateText($('ov-kokoro-state'), `Ready · ${fmtBytes(kokoro.gpu_allocated_bytes)}`, 'ok');
-    else setStateText($('ov-kokoro-state'), 'Sleeping');
+    else if (kokoro.model_loaded) setStateText($('ov-kokoro-state'), `Loaded · ${fmtBytes(kokoro.gpu_allocated_bytes)}`, 'ok');
+    else setStateText($('ov-kokoro-state'), 'Standby');
 
     if (!kaldi.ready) setStateText($('ov-kaldi-state'), 'Not installed', 'warn');
-    else if (kaldi.worker_loaded) setStateText($('ov-kaldi-state'), `Ready · ${fmtBytes(kaldi.worker_resident_bytes)}`, 'ok');
-    else setStateText($('ov-kaldi-state'), 'Sleeping');
+    else if (kaldi.worker_loaded) setStateText($('ov-kaldi-state'), `Loaded · ${fmtBytes(kaldi.worker_resident_bytes)}`, 'ok');
+    else setStateText($('ov-kaldi-state'), 'Standby');
 
     const tInst = byId.nllb?.installed;
     if (!tInst) setStateText($('ov-trans-state'), 'Not installed', 'warn');
-    else if (tr.model_loaded) setStateText($('ov-trans-state'), `Ready · ${fmtBytes(tr.gpu_allocated_bytes)}`, 'ok');
-    else setStateText($('ov-trans-state'), 'Sleeping');
+    else if (tr.model_loaded) setStateText($('ov-trans-state'), `Loaded · ${fmtBytes(tr.gpu_allocated_bytes)}`, 'ok');
+    else setStateText($('ov-trans-state'), 'Standby');
 
     const hw = setup.system.hardware;
     const plat = setup.system.platform;
@@ -301,19 +294,48 @@
   /* ------------------------------------------------------------------ *
    * Models
    * ------------------------------------------------------------------ */
+  const verifyingIds = new Set();
+  const verifiedNotes = {};
+
+  const componentById = id => (state?.setup?.components || []).find(c => c.id === id);
+  const componentName = id => componentById(id)?.name || id;
+
+  async function triggerVerify(componentId) {
+    if (verifyingIds.has(componentId)) return;
+    verifyingIds.add(componentId);
+    renderModels();
+    try {
+      const res = await fetch(`/setup/components/${componentId}/verify`, { method: 'POST' });
+      if (!res.ok) throw new Error(await apiError(res));
+      const data = await res.json();
+      verifiedNotes[componentId] = { ok: data.ok, text: data.ok ? `${data.checked_files} files intact` : `Missing ${data.missing_files.join(', ')}` };
+      toast(data.summary, data.ok ? 'ok' : 'danger');
+    } catch (err) {
+      toast(err.message, 'danger');
+    } finally {
+      verifyingIds.delete(componentId);
+      refreshAll();
+    }
+  }
+
   async function triggerInstall(componentId) {
+    const comp = componentById(componentId);
+    const verb = comp?.kind === 'build' ? 'Building' : 'Downloading';
+    delete verifiedNotes[componentId];
     try {
       const res = await fetch(`/setup/components/${componentId}/install`, { method: 'POST' });
       if (!res.ok) throw new Error(await apiError(res));
-      toast(`Installing ${componentId}…`, 'ok');
+      toast(`${verb} ${componentName(componentId)}…`, 'ok');
       refreshAll();
     } catch (err) { toast(err.message, 'danger'); }
   }
+
   async function triggerCancel(componentId) {
     await fetch(`/setup/components/${componentId}/cancel`, { method: 'POST' }).catch(() => {});
-    toast('Cancelling…');
+    toast(`Cancelling ${componentName(componentId)}…`);
     refreshAll();
   }
+
   async function triggerRemove(componentId) {
     if (confirmDeleteId !== componentId) {
       confirmDeleteId = componentId;
@@ -322,10 +344,11 @@
       return;
     }
     confirmDeleteId = null;
+    delete verifiedNotes[componentId];
     try {
       const res = await fetch(`/setup/components/${componentId}`, { method: 'DELETE' });
       if (!res.ok) throw new Error(await apiError(res));
-      toast(`Removed ${componentId}`);
+      toast(`Removed ${componentName(componentId)}`);
       await refreshAll();
       loadVoices();
       loadLanguages();
@@ -334,7 +357,7 @@
 
   $('install-core-btn').addEventListener('click', async () => {
     const missing = (state?.setup?.components || []).filter(c => !c.installed && c.kind === 'model');
-    if (!missing.length) return toast('All models installed', 'ok');
+    if (!missing.length) return toast('All models are already installed', 'ok');
     for (const c of missing) await triggerInstall(c.id);
   });
   document.querySelectorAll('[data-quick-install]').forEach(b => b.addEventListener('click', () => { navigate('models'); triggerInstall(b.dataset.quickInstall); }));
@@ -347,20 +370,30 @@
 
     const missingModels = components.filter(c => !c.installed && c.kind === 'model');
     $('install-core-btn').hidden = missingModels.length === 0;
-    $('install-core-btn').textContent = `Download ${missingModels.length} Missing`;
+    $('install-core-btn').textContent = `Download missing (${missingModels.length})`;
 
     $('models-stack').replaceChildren(...components.map(comp => {
       const task = comp.task || {};
       const busy = ['downloading', 'building', 'extracting'].includes(task.state);
+      const checking = verifyingIds.has(comp.id);
+      const vNote = verifiedNotes[comp.id];
       const row = el('article', '', 'model-row');
 
       const info = document.createElement('div');
       const titleWrap = el('div', '', 'model-row-title');
       const st = el('span', '', 'state-text');
-      if (busy) setStateText(st, task.state === 'building' ? 'Building…' : `${Math.round(task.progress || 0)}%`, 'accent');
-      else if (comp.installed) setStateText(st, 'Installed', 'ok');
-      else if (task.state === 'failed') setStateText(st, 'Failed', 'warn');
-      else setStateText(st, 'Not installed');
+      if (busy) {
+        const label = task.state === 'building' ? 'Building…' : task.state === 'extracting' ? 'Extracting…' : `Downloading ${Math.round(task.progress || 0)}%`;
+        setStateText(st, label, 'accent');
+      } else if (checking) {
+        setStateText(st, 'Checking…', 'accent');
+      } else if (comp.installed) {
+        setStateText(st, comp.external && !comp.removable ? 'External' : 'Installed', 'ok');
+      } else if (task.state === 'failed') {
+        setStateText(st, 'Failed', 'warn');
+      } else {
+        setStateText(st, 'Not installed');
+      }
 
       titleWrap.append(el('h2', comp.name), st);
       const desc = el('p', comp.description, 'model-row-desc');
@@ -372,6 +405,9 @@
         el('span', '·'),
         el('span', comp.details),
       );
+      if (vNote) {
+        meta.append(el('span', '·'), el('span', vNote.text, `state-text ${vNote.ok ? 'ok' : 'warn'}`));
+      }
       info.append(titleWrap, desc, meta);
 
       const actions = el('div', '', 'model-row-actions');
@@ -386,12 +422,28 @@
         dlBtn.addEventListener('click', () => triggerInstall(comp.id));
         actions.append(dlBtn);
       } else {
-        const vBtn = el('button', comp.kind === 'build' ? 'Rebuild' : 'Verify', 'btn btn-sm btn-ghost');
-        vBtn.type = 'button'; vBtn.addEventListener('click', () => triggerInstall(comp.id));
+        const vBtn = el('button', checking ? 'Checking…' : 'Verify', 'btn btn-sm btn-ghost');
+        vBtn.type = 'button';
+        vBtn.disabled = checking;
+        vBtn.addEventListener('click', () => triggerVerify(comp.id));
         actions.append(vBtn);
+
+        if (comp.kind === 'build') {
+          const rbBtn = el('button', 'Rebuild', 'btn btn-sm btn-ghost');
+          rbBtn.type = 'button';
+          rbBtn.disabled = comp.requirements?.length > 0;
+          rbBtn.addEventListener('click', () => triggerInstall(comp.id));
+          actions.append(rbBtn);
+        } else if (comp.external && !comp.removable) {
+          const copyBtn = el('button', 'Download local copy', 'btn btn-sm btn-ghost');
+          copyBtn.type = 'button';
+          copyBtn.addEventListener('click', () => triggerInstall(comp.id));
+          actions.append(copyBtn);
+        }
+
         if (comp.removable) {
           const confirming = confirmDeleteId === comp.id;
-          const delBtn = el('button', confirming ? 'Confirm' : 'Remove', `btn btn-sm ${confirming ? 'btn-danger' : 'btn-ghost'}`);
+          const delBtn = el('button', confirming ? 'Confirm remove' : 'Remove', `btn btn-sm ${confirming ? 'btn-danger' : 'btn-ghost'}`);
           delBtn.type = 'button'; delBtn.addEventListener('click', () => triggerRemove(comp.id));
           actions.append(delBtn);
         }
@@ -421,7 +473,7 @@
   let idleInit = false;
   const IDLE_MODELS = [
     { key: 'kokoro_idle_seconds', label: 'Kokoro', hint: 'Speech synthesis' },
-    { key: 'kaldi_idle_seconds', label: 'Kaldi', hint: 'Pronunciation & voice search' },
+    { key: 'kaldi_idle_seconds', label: 'Kaldi', hint: 'Pronunciation and voice search' },
     { key: 'translation_idle_seconds', label: 'NLLB-200', hint: 'Offline translation' },
   ];
   const IDLE_PRESETS = [
@@ -429,11 +481,11 @@
     { label: '1h', sec: 3600 }, { label: 'Never', sec: null },
   ];
 
-  async function saveIdleSetting(key, seconds) {
+  async function saveIdleSetting(item, seconds) {
     try {
-      const res = await fetch('/settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [key]: seconds }) });
+      const res = await fetch('/settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [item.key]: seconds }) });
       if (!res.ok) throw new Error(await apiError(res));
-      toast(seconds === null ? 'Idle unload disabled' : `Idle off set to ${fmtDuration(seconds)}`, 'ok');
+      toast(seconds === null ? `${item.label} auto-unload disabled` : `${item.label} auto-unload set to ${fmtDuration(seconds)}`, 'ok');
       refreshAll();
     } catch (err) { toast(err.message, 'danger'); }
   }
@@ -453,7 +505,7 @@
           const b = el('button', p.label, 'chip');
           b.type = 'button';
           b.dataset.idlePreset = p.sec === null ? 'never' : String(p.sec);
-          b.addEventListener('click', () => saveIdleSetting(item.key, p.sec));
+          b.addEventListener('click', () => saveIdleSetting(item, p.sec));
           chips.append(b);
         }
         row.append(info, chips);
@@ -595,7 +647,7 @@
       const sec = Number(res.headers.get('X-Audio-Duration')) || spWave.duration || 0;
       $('sp-play').disabled = false;
       $('sp-time').textContent = `0:00 / ${fmtAudioTime(sec)}`;
-      $('sp-meta').textContent = `${sec.toFixed(1)}s · ${fmtBytes(blob.size)}`;
+      $('sp-meta').textContent = `${sec.toFixed(1)}s · ${fmtBytes(blob.size)} · Click waveform to seek`;
       $('sp-download').href = spAudioUrl;
       $('sp-download').download = `sigoo-speech.${speechFormat}`;
       $('sp-download').hidden = false;
@@ -615,8 +667,8 @@
     const k = state.kokoro;
     const inst = state.setup.components.find(c => c.id === 'kokoro')?.installed;
     $('sp-missing-banner').hidden = !!inst;
-    const states = { sleeping: ['Sleeping', ''], loading: ['Loading', 'warn'], generating: ['Running', 'accent'], ready: ['Ready', 'ok'], unloading: ['Unloading', 'warn'] };
-    setStateText($('sp-state-text'), ...(inst ? (states[k.model_state] || ['Sleeping', '']) : ['Not installed', 'warn']));
+    const states = { sleeping: ['Standby', ''], loading: ['Loading', 'warn'], generating: ['Working', 'accent'], ready: ['Loaded', 'ok'], unloading: ['Unloading', 'warn'] };
+    setStateText($('sp-state-text'), ...(inst ? (states[k.model_state] || ['Standby', '']) : ['Not installed', 'warn']));
     $('sp-vram').textContent = k.model_loaded ? fmtBytes(k.gpu_allocated_bytes) : '0 MB';
     $('sp-load').disabled = !inst || pendingModelAction || k.busy || k.model_loaded;
     $('sp-unload').disabled = !inst || pendingModelAction || k.busy || !k.model_loaded;
@@ -624,22 +676,26 @@
 
     const recent = k.recent_requests || [];
     $('sp-history-count').textContent = String(recent.length);
-    $('sp-history-list').replaceChildren(...recent.map(r => {
-      const li = el('li', '', 'ledger-row');
-      const left = document.createElement('div');
-      left.style.display = 'flex'; left.style.gap = '12px'; left.style.minWidth = '0';
-      left.append(el('strong', r.voice), el('span', r.text || 'Model control', 'ledger-preview'));
-      const right = document.createElement('div');
-      right.style.display = 'flex'; right.style.gap = '12px'; right.style.alignItems = 'center';
-      right.append(el('time', fmtLocalTime(r.finished_at)));
-      if (r.text) {
-        const reuse = el('button', 'Reuse', 'btn btn-sm btn-ghost'); reuse.type = 'button';
-        reuse.addEventListener('click', () => { $('sp-text').value = r.text; $('sp-chars').textContent = `${r.text.length} / 500`; window.scrollTo({ top: 0, behavior: 'smooth' }); });
-        right.append(reuse);
-      }
-      li.append(left, right);
-      return li;
-    }));
+    if (!recent.length) {
+      $('sp-history-list').replaceChildren(el('li', 'No speech generated yet.', 'ledger-row section-meta'));
+    } else {
+      $('sp-history-list').replaceChildren(...recent.map(r => {
+        const li = el('li', '', 'ledger-row');
+        const left = document.createElement('div');
+        left.style.display = 'flex'; left.style.gap = '12px'; left.style.minWidth = '0';
+        left.append(el('strong', r.voice), el('span', r.text || 'Model control', 'ledger-preview'));
+        const right = document.createElement('div');
+        right.style.display = 'flex'; right.style.gap = '12px'; right.style.alignItems = 'center';
+        right.append(el('time', fmtLocalTime(r.finished_at)));
+        if (r.text) {
+          const reuse = el('button', 'Reuse', 'btn btn-sm btn-ghost'); reuse.type = 'button';
+          reuse.addEventListener('click', () => { $('sp-text').value = r.text; $('sp-chars').textContent = `${r.text.length} / 500`; window.scrollTo({ top: 0, behavior: 'smooth' }); });
+          right.append(reuse);
+        }
+        li.append(left, right);
+        return li;
+      }));
+    }
 
     const errs = k.errors || [];
     $('sp-errors-box').hidden = errs.length === 0;
@@ -724,7 +780,7 @@
       card.append(top, py);
       return card;
     }));
-    $('ka-feedback-summary').textContent = 'Awaiting recording';
+    $('ka-feedback-summary').textContent = 'Record or upload audio to see feedback';
   }
 
   const BAND_LABELS = { good: 'Strong', close: 'Close', retry: 'Focus', uncertain: 'Uncertain' };
@@ -904,7 +960,7 @@
     try {
       const res = await fetch('/kaldi/worker/unload', { method: 'POST' });
       if (!res.ok) throw new Error(await apiError(res));
-      toast('CPU worker released', 'ok'); refreshAll();
+      toast('Kaldi unloaded', 'ok'); refreshAll();
     } catch (err) { toast(err.message, 'danger'); }
   });
 
@@ -913,20 +969,24 @@
     const k = state.kaldi;
     $('ka-missing-banner').hidden = !!k.ready;
     if (!k.ready) setStateText($('ka-worker-state'), 'Not installed', 'warn');
-    else if (k.busy) setStateText($('ka-worker-state'), 'Running', 'accent');
-    else if (k.worker_loaded) setStateText($('ka-worker-state'), 'Ready', 'ok');
-    else setStateText($('ka-worker-state'), 'Sleeping');
+    else if (k.busy) setStateText($('ka-worker-state'), 'Working', 'accent');
+    else if (k.worker_loaded) setStateText($('ka-worker-state'), 'Loaded', 'ok');
+    else setStateText($('ka-worker-state'), 'Standby');
     $('ka-ram').textContent = k.worker_loaded ? fmtBytes(k.worker_resident_bytes) : '0 MB';
     $('ka-unload').disabled = !k.worker_loaded || k.busy || k.queued > 0;
     const jobs = k.requests || [];
     $('ka-jobs-meta').textContent = String(jobs.length);
-    $('ka-jobs-list').replaceChildren(...jobs.map(j => {
-      const row = el('div', '', 'ledger-row');
-      const del = el('button', j.status === 'running' || j.status === 'queued' ? 'Cancel' : 'Delete', 'btn btn-sm btn-ghost');
-      del.type = 'button'; del.addEventListener('click', async () => { await fetch(`/kaldi/jobs/${j.id}`, { method: 'DELETE' }); refreshAll(); });
-      row.append(el('strong', `${j.expected_text || j.mode} · ${j.status}`), del);
-      return row;
-    }));
+    if (!jobs.length) {
+      $('ka-jobs-list').replaceChildren(el('div', 'No retained jobs.', 'ledger-row section-meta'));
+    } else {
+      $('ka-jobs-list').replaceChildren(...jobs.map(j => {
+        const row = el('div', '', 'ledger-row');
+        const del = el('button', j.status === 'running' || j.status === 'queued' ? 'Cancel' : 'Delete', 'btn btn-sm btn-ghost');
+        del.type = 'button'; del.addEventListener('click', async () => { await fetch(`/kaldi/jobs/${j.id}`, { method: 'DELETE' }); refreshAll(); });
+        row.append(el('strong', `${j.expected_text || j.mode} · ${j.status}`), del);
+        return row;
+      }));
+    }
     updateKaldiControls();
   }
 
@@ -1046,8 +1106,8 @@
     const t = state.translation;
     const inst = state.setup.components.find(c => c.id === 'nllb')?.installed;
     $('tr-missing-banner').hidden = !!inst;
-    const states = { sleeping: ['Sleeping', ''], loading: ['Loading', 'warn'], translating: ['Running', 'accent'], ready: ['Ready', 'ok'], unloading: ['Unloading', 'warn'] };
-    setStateText($('tr-state-text'), ...(inst ? (states[t.model_state] || ['Sleeping', '']) : ['Not installed', 'warn']));
+    const states = { sleeping: ['Standby', ''], loading: ['Loading', 'warn'], translating: ['Working', 'accent'], ready: ['Loaded', 'ok'], unloading: ['Unloading', 'warn'] };
+    setStateText($('tr-state-text'), ...(inst ? (states[t.model_state] || ['Standby', '']) : ['Not installed', 'warn']));
     $('tr-vram').textContent = t.model_loaded ? fmtBytes(t.gpu_allocated_bytes) : '0 MB';
     $('tr-load').disabled = !inst || pendingModelAction || t.busy || t.model_loaded;
     $('tr-unload').disabled = !inst || pendingModelAction || t.busy || !t.model_loaded;
@@ -1055,22 +1115,26 @@
 
     const recent = t.recent_requests || [];
     $('tr-history-count').textContent = String(recent.length);
-    $('tr-history-list').replaceChildren(...recent.map(r => {
-      const li = el('li', '', 'ledger-row');
-      const left = document.createElement('div');
-      left.style.display = 'flex'; left.style.gap = '12px'; left.style.minWidth = '0';
-      left.append(el('strong', r.label), el('span', r.text ? `${r.text} → ${r.translation || ''}` : 'Model control', 'ledger-preview'));
-      const right = document.createElement('div');
-      right.style.display = 'flex'; right.style.gap = '12px'; right.style.alignItems = 'center';
-      right.append(el('time', fmtLocalTime(r.finished_at)));
-      if (r.text) {
-        const loadBtn = el('button', 'Load', 'btn btn-sm btn-ghost'); loadBtn.type = 'button';
-        loadBtn.addEventListener('click', () => { $('tr-input').value = r.text; $('tr-output').value = r.translation || ''; $('tr-copy').disabled = !r.translation; $('tr-chars').textContent = `${r.text.length} / 2000`; window.scrollTo({ top: 0, behavior: 'smooth' }); });
-        right.append(loadBtn);
-      }
-      li.append(left, right);
-      return li;
-    }));
+    if (!recent.length) {
+      $('tr-history-list').replaceChildren(el('li', 'No translations yet.', 'ledger-row section-meta'));
+    } else {
+      $('tr-history-list').replaceChildren(...recent.map(r => {
+        const li = el('li', '', 'ledger-row');
+        const left = document.createElement('div');
+        left.style.display = 'flex'; left.style.gap = '12px'; left.style.minWidth = '0';
+        left.append(el('strong', r.label), el('span', r.text ? `${r.text} → ${r.translation || ''}` : 'Model control', 'ledger-preview'));
+        const right = document.createElement('div');
+        right.style.display = 'flex'; right.style.gap = '12px'; right.style.alignItems = 'center';
+        right.append(el('time', fmtLocalTime(r.finished_at)));
+        if (r.text) {
+          const loadBtn = el('button', 'Reuse', 'btn btn-sm btn-ghost'); loadBtn.type = 'button';
+          loadBtn.addEventListener('click', () => { $('tr-input').value = r.text; $('tr-output').value = r.translation || ''; $('tr-copy').disabled = !r.translation; $('tr-chars').textContent = `${r.text.length} / 2000`; window.scrollTo({ top: 0, behavior: 'smooth' }); });
+          right.append(loadBtn);
+        }
+        li.append(left, right);
+        return li;
+      }));
+    }
 
     const errs = t.errors || [];
     $('tr-errors-box').hidden = errs.length === 0;

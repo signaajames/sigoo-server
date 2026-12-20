@@ -41,6 +41,18 @@ class ModelManagerTest(unittest.TestCase):
             st = selftest.json()
             self.assertTrue(any(c['id'] == 'server' and c['ok'] for c in st['checks']))
 
+            self.assertEqual(client.post('/setup/components/nonexistent/verify').status_code, 404)
+            for cid in ids:
+                v = client.post(f'/setup/components/{cid}/verify')
+                self.assertEqual(v.status_code, 200, cid)
+                vbody = v.json()
+                self.assertEqual(vbody['id'], cid)
+                self.assertIn('checked_files', vbody)
+                self.assertIn('summary', vbody)
+            # Verify must stay read-only and never trigger an install task.
+            after = client.get('/setup/status').json()['components']
+            self.assertTrue(all(c['task']['state'] == 'idle' for c in after))
+
     def test_install_progress_cancel_and_unknown_component(self):
         started = threading.Event()
         release = threading.Event()

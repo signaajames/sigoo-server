@@ -421,6 +421,13 @@ def create_app(model_loader=ProcessModel, idle_timeout=30 * 60, kaldi_factory=Ka
             'client_server_url': client_url,
         }
 
+    @app.post('/setup/components/{component_id}/verify', tags=['Setup'])
+    def verify_component(component_id: str):
+        try:
+            return app.state.setup.verify_component(component_id)
+        except KeyError:
+            raise HTTPException(404, f'Unknown component: {component_id}') from None
+
     @app.post('/setup/components/{component_id}/install', status_code=202, tags=['Setup'])
     def install_component(component_id: str):
         try:
