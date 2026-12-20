@@ -206,9 +206,9 @@ class ModelManager:
         if installed and external:
             rel = os.path.relpath(disk_target, self.root)
             loc = rel if not rel.startswith('../../..') else disk_target.name
-            details = f'Managed externally ({loc})'
+            details = f'Found in {loc} (outside this folder)'
         elif installed:
-            details = 'Managed locally'
+            details = 'Stored in this folder'
         else:
             details = 'Not downloaded'
         return {

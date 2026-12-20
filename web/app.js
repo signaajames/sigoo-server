@@ -88,7 +88,7 @@
    * Appearance
    * ------------------------------------------------------------------ */
   const UI_PREFS_KEY = 'sigoo-server-ui-v2';
-  let uiPrefs = { theme: 'dark', accent: 'neutral', grid: 'static', addrMode: 'lan', favVoices: ['zf_001', 'zm_010'], trSource: 'zho_Hans', trTarget: 'eng_Latn', trBeams: 4 };
+  let uiPrefs = { theme: 'dark', accent: 'neutral', grid: 'static', addrMode: 'lan', trSource: 'zho_Hans', trTarget: 'eng_Latn', trBeams: 4 };
   try {
     const saved = JSON.parse(localStorage.getItem(UI_PREFS_KEY) || '{}');
     if (saved && typeof saved === 'object') uiPrefs = { ...uiPrefs, ...saved };
@@ -294,34 +294,12 @@
   /* ------------------------------------------------------------------ *
    * Models
    * ------------------------------------------------------------------ */
-  const verifyingIds = new Set();
-  const verifiedNotes = {};
-
   const componentById = id => (state?.setup?.components || []).find(c => c.id === id);
   const componentName = id => componentById(id)?.name || id;
-
-  async function triggerVerify(componentId) {
-    if (verifyingIds.has(componentId)) return;
-    verifyingIds.add(componentId);
-    renderModels();
-    try {
-      const res = await fetch(`/setup/components/${componentId}/verify`, { method: 'POST' });
-      if (!res.ok) throw new Error(await apiError(res));
-      const data = await res.json();
-      verifiedNotes[componentId] = { ok: data.ok, text: data.ok ? `${data.checked_files} files intact` : `Missing ${data.missing_files.join(', ')}` };
-      toast(data.summary, data.ok ? 'ok' : 'danger');
-    } catch (err) {
-      toast(err.message, 'danger');
-    } finally {
-      verifyingIds.delete(componentId);
-      refreshAll();
-    }
-  }
 
   async function triggerInstall(componentId) {
     const comp = componentById(componentId);
     const verb = comp?.kind === 'build' ? 'Building' : 'Downloading';
-    delete verifiedNotes[componentId];
     try {
       const res = await fetch(`/setup/components/${componentId}/install`, { method: 'POST' });
       if (!res.ok) throw new Error(await apiError(res));
@@ -344,7 +322,6 @@
       return;
     }
     confirmDeleteId = null;
-    delete verifiedNotes[componentId];
     try {
       const res = await fetch(`/setup/components/${componentId}`, { method: 'DELETE' });
       if (!res.ok) throw new Error(await apiError(res));
@@ -375,8 +352,6 @@
     $('models-stack').replaceChildren(...components.map(comp => {
       const task = comp.task || {};
       const busy = ['downloading', 'building', 'extracting'].includes(task.state);
-      const checking = verifyingIds.has(comp.id);
-      const vNote = verifiedNotes[comp.id];
       const row = el('article', '', 'model-row');
 
       const info = document.createElement('div');
@@ -385,8 +360,6 @@
       if (busy) {
         const label = task.state === 'building' ? 'Building…' : task.state === 'extracting' ? 'Extracting…' : `Downloading ${Math.round(task.progress || 0)}%`;
         setStateText(st, label, 'accent');
-      } else if (checking) {
-        setStateText(st, 'Checking…', 'accent');
       } else if (comp.installed) {
         setStateText(st, comp.external && !comp.removable ? 'External' : 'Installed', 'ok');
       } else if (task.state === 'failed') {
@@ -405,9 +378,6 @@
         el('span', '·'),
         el('span', comp.details),
       );
-      if (vNote) {
-        meta.append(el('span', '·'), el('span', vNote.text, `state-text ${vNote.ok ? 'ok' : 'warn'}`));
-      }
       info.append(titleWrap, desc, meta);
 
       const actions = el('div', '', 'model-row-actions');
@@ -421,32 +391,16 @@
         dlBtn.disabled = comp.requirements?.length > 0;
         dlBtn.addEventListener('click', () => triggerInstall(comp.id));
         actions.append(dlBtn);
-      } else {
-        const vBtn = el('button', checking ? 'Checking…' : 'Verify', 'btn btn-sm btn-ghost');
-        vBtn.type = 'button';
-        vBtn.disabled = checking;
-        vBtn.addEventListener('click', () => triggerVerify(comp.id));
-        actions.append(vBtn);
-
-        if (comp.kind === 'build') {
-          const rbBtn = el('button', 'Rebuild', 'btn btn-sm btn-ghost');
-          rbBtn.type = 'button';
-          rbBtn.disabled = comp.requirements?.length > 0;
-          rbBtn.addEventListener('click', () => triggerInstall(comp.id));
-          actions.append(rbBtn);
-        } else if (comp.external && !comp.removable) {
-          const copyBtn = el('button', 'Download local copy', 'btn btn-sm btn-ghost');
-          copyBtn.type = 'button';
-          copyBtn.addEventListener('click', () => triggerInstall(comp.id));
-          actions.append(copyBtn);
-        }
-
-        if (comp.removable) {
-          const confirming = confirmDeleteId === comp.id;
-          const delBtn = el('button', confirming ? 'Confirm remove' : 'Remove', `btn btn-sm ${confirming ? 'btn-danger' : 'btn-ghost'}`);
-          delBtn.type = 'button'; delBtn.addEventListener('click', () => triggerRemove(comp.id));
-          actions.append(delBtn);
-        }
+      } else if (comp.removable) {
+        const confirming = confirmDeleteId === comp.id;
+        const delBtn = el('button', confirming ? 'Confirm remove' : 'Remove', `btn btn-sm ${confirming ? 'btn-danger' : 'btn-ghost'}`);
+        delBtn.type = 'button'; delBtn.addEventListener('click', () => triggerRemove(comp.id));
+        actions.append(delBtn);
+      } else if (comp.external && comp.kind === 'model') {
+        const copyBtn = el('button', 'Download local copy', 'btn btn-sm btn-ghost');
+        copyBtn.type = 'button';
+        copyBtn.addEventListener('click', () => triggerInstall(comp.id));
+        actions.append(copyBtn);
       }
 
       row.append(info, actions);
@@ -524,7 +478,7 @@
   /* ------------------------------------------------------------------ *
    * Speech
    * ------------------------------------------------------------------ */
-  let allVoices = [], voicesLoading = false, voiceFilter = 'all', speechFormat = 'mp3', spAudioUrl = null, spGenerating = false;
+  let allVoices = [], voicesLoading = false, speechFormat = 'mp3', spAudioUrl = null, spGenerating = false;
 
   async function loadVoices() {
     if (voicesLoading) return;
@@ -538,21 +492,11 @@
   }
 
   function renderVoiceSelect() {
-    const q = $('sp-voice-search').value.trim().toLowerCase();
-    const favs = new Set(uiPrefs.favVoices || []);
-    const filtered = allVoices.filter(v => {
-      if (voiceFilter === 'zf' && !v.id.startsWith('zf_')) return false;
-      if (voiceFilter === 'zm' && !v.id.startsWith('zm_')) return false;
-      if (voiceFilter === 'en' && !v.id.startsWith('af_') && !v.id.startsWith('bf_')) return false;
-      if (voiceFilter === 'fav' && !favs.has(v.id)) return false;
-      if (q && !v.id.toLowerCase().includes(q) && !(v.description || '').toLowerCase().includes(q)) return false;
-      return true;
-    });
     const sel = $('sp-voice'), prev = sel.value;
     sel.replaceChildren();
-    if (!filtered.length) { sel.append(el('option', allVoices.length ? 'No match' : 'No voices')); return; }
+    if (!allVoices.length) { sel.append(el('option', 'No voices installed')); return; }
     const groups = new Map();
-    for (const v of filtered) {
+    for (const v of allVoices) {
       const key = v.description || 'Voices';
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(v);
@@ -560,36 +504,15 @@
     for (const [label, list] of groups) {
       const grp = document.createElement('optgroup'); grp.label = label;
       for (const v of list) {
-        const opt = el('option', `${favs.has(v.id) ? '★ ' : ''}${v.id}${v.id === 'zf_001' ? ' · Sigoo default' : ''}`);
+        const opt = el('option', v.id === 'zf_001' ? `${v.id} (Default)` : v.id);
         opt.value = v.id; grp.append(opt);
       }
       sel.append(grp);
     }
-    if (prev && filtered.some(v => v.id === prev)) sel.value = prev;
-    else if (filtered.some(v => v.id === 'zf_001')) sel.value = 'zf_001';
-    syncFavBtn();
+    if (prev && allVoices.some(v => v.id === prev)) sel.value = prev;
+    else if (allVoices.some(v => v.id === 'zf_001')) sel.value = 'zf_001';
   }
 
-  function syncFavBtn() {
-    const isFav = (uiPrefs.favVoices || []).includes($('sp-voice').value);
-    $('sp-fav-btn').textContent = isFav ? '★' : '☆';
-    $('sp-fav-btn').style.color = isFav ? 'var(--warn)' : '';
-  }
-
-  $('sp-voice-filters').addEventListener('click', e => {
-    const btn = e.target.closest('[data-vfilter]'); if (!btn) return;
-    voiceFilter = btn.dataset.vfilter;
-    $('sp-voice-filters').querySelectorAll('.segment-btn').forEach(c => c.classList.toggle('active', c === btn));
-    renderVoiceSelect();
-  });
-  $('sp-voice-search').addEventListener('input', renderVoiceSelect);
-  $('sp-voice').addEventListener('change', syncFavBtn);
-  $('sp-fav-btn').addEventListener('click', () => {
-    const id = $('sp-voice').value; if (!id) return;
-    const set = new Set(uiPrefs.favVoices || []);
-    set.has(id) ? set.delete(id) : set.add(id);
-    uiPrefs.favVoices = [...set]; saveUiPrefs(); renderVoiceSelect();
-  });
   document.querySelectorAll('[data-sp-sample]').forEach(b => b.addEventListener('click', () => {
     $('sp-text').value = b.dataset.spSample;
     $('sp-chars').textContent = `${$('sp-text').value.length} / 500`;
@@ -629,8 +552,10 @@
     e.preventDefault(); if (spGenerating) return;
     const text = $('sp-text').value.trim(); if (!text) return;
     spGenerating = true; $('sp-error').hidden = true;
+    $('sp-stage').hidden = false;
     $('sp-generate').disabled = true; $('sp-generate').textContent = 'Generating…';
-    $('sp-meta').textContent = state?.kokoro?.model_loaded ? 'Synthesizing…' : 'Loading model…';
+    $('sp-meta').textContent = state?.kokoro?.model_loaded ? 'Generating audio…' : 'Loading Kokoro…';
+    spWave.render();
     spRipple.setActive(true);
     try {
       const res = await fetch('/tts', {
@@ -839,9 +764,9 @@
     $('ka-play-take').hidden = false; $('ka-rescore').hidden = false;
   }
   $('ka-play-take').addEventListener('click', () => { if (kaPlayback.src) kaPlayback.paused ? kaPlayback.play().catch(() => {}) : kaPlayback.pause(); });
-  kaPlayback.addEventListener('play', () => { $('ka-play-take').textContent = 'Pause Take'; });
-  kaPlayback.addEventListener('pause', () => { $('ka-play-take').textContent = 'Play Take'; });
-  kaPlayback.addEventListener('ended', () => { $('ka-play-take').textContent = 'Play Take'; kaWave.seek(0); });
+  kaPlayback.addEventListener('play', () => { $('ka-play-take').textContent = 'Pause'; });
+  kaPlayback.addEventListener('pause', () => { $('ka-play-take').textContent = 'Play take'; });
+  kaPlayback.addEventListener('ended', () => { $('ka-play-take').textContent = 'Play take'; kaWave.seek(0); });
   kaPlayback.addEventListener('timeupdate', () => kaWave.seek(kaPlayback.currentTime));
 
   async function runKaldiAnalysis(blob) {
@@ -977,7 +902,7 @@
     const jobs = k.requests || [];
     $('ka-jobs-meta').textContent = String(jobs.length);
     if (!jobs.length) {
-      $('ka-jobs-list').replaceChildren(el('div', 'No retained jobs.', 'ledger-row section-meta'));
+      $('ka-jobs-list').replaceChildren(el('div', 'No recordings yet.', 'ledger-row section-meta'));
     } else {
       $('ka-jobs-list').replaceChildren(...jobs.map(j => {
         const row = el('div', '', 'ledger-row');

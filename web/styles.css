@@ -685,6 +685,34 @@ input[type="checkbox"] { accent-color: var(--accent); }
 
 .stage-wave { padding: 20px 28px; }
 .stage-wave-bordered { border-top: 1px solid var(--line); }
+.stage-wave-prompt { position: relative; }
+.wave-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  font-size: 13.5px;
+  color: var(--muted);
+  background: var(--surface);
+  transition: opacity 150ms ease;
+}
+.stage-wave-prompt:has(canvas[data-signal-state="live"]) .wave-hint,
+.stage-wave-prompt:has(canvas[data-signal-state="audio"]) .wave-hint {
+  opacity: 0;
+}
+
+.stage-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.voice-select {
+  width: auto;
+  min-width: 240px;
+}
 
 .stage-foot {
   display: flex;
@@ -713,16 +741,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 /* -------------------------------------------------------------------- *
  * SPEECH
  * -------------------------------------------------------------------- */
-.voice-bar {
-  display: grid;
-  grid-template-columns: minmax(210px, 1.15fr) minmax(150px, 0.75fr) auto;
-  gap: 12px;
-  align-items: center;
-}
-.voice-select-wrap { display: flex; gap: 8px; align-items: center; min-width: 0; }
-.voice-bar .segment-btn { padding: 0 11px; font-size: 13px; }
 .speed-control { display: inline-flex; align-items: center; gap: 12px; }
-.speed-control input[type="range"] { width: 112px; accent-color: var(--accent); }
+.speed-control input[type="range"] { width: 128px; accent-color: var(--accent); }
 .speed-val { font-size: 14px; font-weight: 500; min-width: 38px; color: var(--strong); }
 
 .waveform-stage { margin-top: 24px; }
@@ -973,7 +993,8 @@ details.calm-details pre {
   .shell { padding: 32px 20px 40px; }
   .translate-panes, .custom-body { grid-template-columns: 1fr; }
   .translate-panes .stage-pane:first-child { border-right: 0; border-bottom: 1px solid var(--line); }
-  .voice-bar, .translate-bar { grid-template-columns: 1fr; }
+  .translate-bar { grid-template-columns: 1fr; }
+  .voice-select { width: 100%; min-width: 0; }
   .model-row { grid-template-columns: 1fr; }
 }
 

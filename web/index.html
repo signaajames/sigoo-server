@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#000000">
   <meta name="application-name" content="Sigoo Speech Server">
   <title>Sigoo Server</title>
-  <link rel="stylesheet" href="/web/styles.css?v=9">
-  <script defer src="/web/effects.js?v=9"></script>
-  <script defer src="/web/logs.js?v=9"></script>
-  <script defer src="/web/app.js?v=9"></script>
+  <link rel="stylesheet" href="/web/styles.css?v=10">
+  <script defer src="/web/effects.js?v=10"></script>
+  <script defer src="/web/logs.js?v=10"></script>
+  <script defer src="/web/app.js?v=10"></script>
 </head>
 <body>
   <div class="dot-backdrop" aria-hidden="true"></div>
@@ -211,18 +211,18 @@
       </div>
 
       <form id="sp-form" class="studio-stage">
-        <div class="stage-bar voice-bar">
-          <div class="voice-select-wrap">
-            <select id="sp-voice" class="select" aria-label="Voice"><option value="zf_001">zf_001 (Sigoo default)</option></select>
-            <button type="button" id="sp-fav-btn" class="btn btn-sm btn-ghost" title="Favorite voice" aria-label="Favorite voice">☆</button>
+        <div class="stage-bar stage-bar-split">
+          <div class="stage-field">
+            <label for="sp-voice" class="section-meta">Voice</label>
+            <select id="sp-voice" class="select voice-select" aria-label="Voice"><option value="zf_001">zf_001 (Default)</option></select>
           </div>
-          <input id="sp-voice-search" class="input voice-search" type="search" placeholder="Filter voices…">
-          <div class="segment" id="sp-voice-filters" role="group" aria-label="Voice category">
-            <button type="button" class="segment-btn active" data-vfilter="all">All</button>
-            <button type="button" class="segment-btn" data-vfilter="zf">ZH ♀</button>
-            <button type="button" class="segment-btn" data-vfilter="zm">ZH ♂</button>
-            <button type="button" class="segment-btn" data-vfilter="en">EN</button>
-            <button type="button" class="segment-btn" data-vfilter="fav">★</button>
+          <div class="stage-field">
+            <span class="section-meta">Format</span>
+            <div class="segment" id="sp-format-seg" role="radiogroup" aria-label="Audio format">
+              <button type="button" class="segment-btn active" data-format="mp3">MP3</button>
+              <button type="button" class="segment-btn" data-format="flac">FLAC</button>
+              <button type="button" class="segment-btn" data-format="wav">WAV</button>
+            </div>
           </div>
         </div>
 
@@ -231,7 +231,7 @@
             <label for="sp-text" class="section-meta">Text</label>
             <span id="sp-chars" class="section-meta">0 / 500</span>
           </div>
-          <textarea id="sp-text" class="stage-textarea" maxlength="500" required placeholder="Enter Chinese or English text to speak…"></textarea>
+          <textarea id="sp-text" class="stage-textarea" maxlength="500" spellcheck="false" required placeholder="Enter Chinese or English text to speak…"></textarea>
         </div>
 
         <div class="stage-foot">
@@ -241,17 +241,12 @@
               <input id="sp-speed" type="range" min="0.5" max="2.0" step="0.05" value="1" aria-label="Speech speed">
               <span id="sp-speed-val" class="speed-val">1.0×</span>
             </div>
-            <div class="segment" id="sp-format-seg" role="radiogroup" aria-label="Audio format">
-              <button type="button" class="segment-btn active" data-format="mp3">MP3</button>
-              <button type="button" class="segment-btn" data-format="flac">FLAC</button>
-              <button type="button" class="segment-btn" data-format="wav">WAV</button>
-            </div>
           </div>
           <button id="sp-generate" type="submit" class="btn btn-primary btn-lg">Generate</button>
         </div>
       </form>
 
-      <div id="sp-stage" class="studio-stage waveform-stage">
+      <div id="sp-stage" class="studio-stage waveform-stage" hidden>
         <canvas id="sp-ripple" class="dot-ripple-canvas" aria-hidden="true"></canvas>
         <div class="stage-wave">
           <canvas id="sp-waveform" class="waveform-canvas" height="108" aria-label="Generated speech waveform"></canvas>
@@ -263,7 +258,7 @@
             <span id="sp-time" class="transport-time">0:00 / 0:00</span>
           </div>
           <div class="stage-foot-right">
-            <span id="sp-meta" class="section-meta">Generate speech to preview waveform</span>
+            <span id="sp-meta" class="section-meta">Click waveform to seek</span>
             <a id="sp-download" class="btn btn-sm btn-ghost" download="speech.mp3" hidden>Download</a>
           </div>
         </div>
@@ -347,16 +342,17 @@
         <div id="ka-custom-head" class="custom-body" hidden>
           <div>
             <label for="ka-custom-text" class="section-meta" style="display:block;margin-bottom:8px">Expected phrase</label>
-            <input id="ka-custom-text" class="input" value="你好">
+            <input id="ka-custom-text" class="input" spellcheck="false" value="你好">
           </div>
           <div>
             <label for="ka-custom-phones" class="section-meta" style="display:block;margin-bottom:8px">Kaldi phonemes</label>
-            <input id="ka-custom-phones" class="input mono" value="n i_2 h ao_3">
+            <input id="ka-custom-phones" class="input mono" spellcheck="false" value="n i_2 h ao_3">
           </div>
         </div>
 
-        <div class="stage-wave stage-wave-bordered">
+        <div class="stage-wave stage-wave-bordered stage-wave-prompt">
           <canvas id="ka-waveform" class="waveform-canvas waveform-compact" height="80" aria-label="Microphone waveform"></canvas>
+          <span id="ka-msg" class="wave-hint" role="status">Press Space to record, or drop an audio file</span>
         </div>
 
         <div class="stage-foot">
@@ -368,7 +364,7 @@
             <span id="ka-timer" class="transport-time">00:00</span>
             <button type="button" id="ka-upload-btn" class="btn btn-sm btn-ghost">Upload</button>
             <input id="ka-upload" type="file" accept="audio/*,.mp3,.wav,.webm,.ogg,.m4a,.mp4" hidden>
-            <button type="button" id="ka-play-take" class="btn btn-sm btn-ghost" hidden>Play Take</button>
+            <button type="button" id="ka-play-take" class="btn btn-sm btn-ghost" hidden>Play take</button>
             <button type="button" id="ka-rescore" class="btn btn-sm btn-ghost" hidden>Re-analyze</button>
             <audio id="ka-playback" hidden></audio>
           </div>
@@ -376,7 +372,6 @@
             <label id="ka-transcribe-opt" class="section-meta inline-check">
               <input id="ka-include-transcript" type="checkbox" checked> Include transcript
             </label>
-            <span id="ka-msg" class="section-meta" role="status">Space to record · Drop an audio file</span>
           </div>
         </div>
       </section>
@@ -416,7 +411,7 @@
         </div>
 
         <details class="calm-details">
-          <summary>Retained jobs (<span id="ka-jobs-meta">0</span>)</summary>
+          <summary>Recent recordings (<span id="ka-jobs-meta">0</span>)</summary>
           <div id="ka-jobs-list" class="ledger-list" style="margin-top:14px"></div>
         </details>
       </section>
@@ -471,7 +466,7 @@
               <label for="tr-input" class="section-meta">Source</label>
               <span id="tr-chars" class="section-meta">0 / 2000</span>
             </div>
-            <textarea id="tr-input" class="stage-textarea" maxlength="2000" required placeholder="Enter text to translate…"></textarea>
+            <textarea id="tr-input" class="stage-textarea" maxlength="2000" spellcheck="false" required placeholder="Enter text to translate…"></textarea>
           </div>
           <div class="stage-pane">
             <div class="stage-pane-head">
@@ -481,15 +476,18 @@
                 <button type="button" id="tr-copy" class="btn btn-sm btn-ghost" disabled>Copy</button>
               </div>
             </div>
-            <textarea id="tr-output" class="stage-textarea" readonly placeholder="Translation will appear here…"></textarea>
+            <textarea id="tr-output" class="stage-textarea" spellcheck="false" readonly placeholder="Translation will appear here…"></textarea>
           </div>
         </div>
 
         <div class="stage-foot">
-          <div class="segment" id="tr-beams-seg" role="radiogroup" aria-label="Quality">
-            <button type="button" class="segment-btn" data-beams="1">Fast</button>
-            <button type="button" class="segment-btn active" data-beams="4">Balanced</button>
-            <button type="button" class="segment-btn" data-beams="8">Best</button>
+          <div class="stage-field">
+            <span class="section-meta">Quality</span>
+            <div class="segment" id="tr-beams-seg" role="radiogroup" aria-label="Quality">
+              <button type="button" class="segment-btn" data-beams="1">Fast</button>
+              <button type="button" class="segment-btn active" data-beams="4">Balanced</button>
+              <button type="button" class="segment-btn" data-beams="8">Best</button>
+            </div>
           </div>
           <div class="stage-foot-right">
             <span id="tr-form-status" class="section-meta"></span>
