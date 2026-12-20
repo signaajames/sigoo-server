@@ -513,11 +513,6 @@
     else if (allVoices.some(v => v.id === 'zf_001')) sel.value = 'zf_001';
   }
 
-  document.querySelectorAll('[data-sp-sample]').forEach(b => b.addEventListener('click', () => {
-    $('sp-text').value = b.dataset.spSample;
-    $('sp-chars').textContent = `${$('sp-text').value.length} / 500`;
-    $('sp-text').focus();
-  }));
   $('sp-text').addEventListener('input', () => { $('sp-chars').textContent = `${$('sp-text').value.length} / 500`; });
   $('sp-text').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('sp-form').requestSubmit(); } });
   $('sp-speed').addEventListener('input', () => { $('sp-speed-val').textContent = `${Number($('sp-speed').value).toFixed(2).replace(/0$/, '')}×`; });
@@ -952,11 +947,6 @@
       $('tr-beams-seg').querySelectorAll('.segment-btn').forEach(x => x.classList.toggle('active', x === b));
     });
   });
-  document.querySelectorAll('[data-pair]').forEach(btn => btn.addEventListener('click', () => {
-    const [s, t] = btn.dataset.pair.split(':');
-    $('tr-source').value = s; $('tr-target').value = t;
-    uiPrefs.trSource = s; uiPrefs.trTarget = t; saveUiPrefs();
-  }));
   $('tr-source').addEventListener('change', () => { uiPrefs.trSource = $('tr-source').value; saveUiPrefs(); });
   $('tr-target').addEventListener('change', () => { uiPrefs.trTarget = $('tr-target').value; saveUiPrefs(); });
   $('tr-swap').addEventListener('click', () => {

@@ -139,20 +139,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  background: var(--bg);
+  contain: strict;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 22%, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.14) 80%, transparent);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 22%, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.14) 80%, transparent);
 }
 .dot-backdrop::before {
   content: "";
   position: absolute;
-  inset: -24px;
-  background-image: radial-gradient(circle, var(--dot) 1px, transparent 1.15px);
+  inset: -48px;
+  background-image: radial-gradient(circle, var(--dot) 0.9px, transparent 1.7px);
   background-size: 24px 24px;
-  mask-image: radial-gradient(ellipse 85% 75% at 50% 22%, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.14) 80%, transparent);
-  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 22%, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.14) 80%, transparent);
+  backface-visibility: hidden;
 }
 :root[data-grid="off"] .dot-backdrop::before { opacity: 0; }
 :root[data-grid="drift"] .dot-backdrop::before {
-  animation: dot-field-drift 8s linear infinite;
+  animation: dot-field-drift 3.6s linear infinite;
   will-change: transform;
 }
 @keyframes dot-field-drift {
