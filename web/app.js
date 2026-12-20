@@ -1,4 +1,4 @@
-/* Sigoo Server SPA controller — pitch-black spacious studio edition. */
+/* Sigoo Server SPA — ultra-minimal pitch-black edition. */
 'use strict';
 
 (() => {
@@ -10,12 +10,9 @@
     return node;
   };
 
-  /* ------------------------------------------------------------------ *
-   * Formatting & helpers
-   * ------------------------------------------------------------------ */
   const fmtBytes = bytes => {
     if (!bytes || bytes <= 0) return '0 MB';
-    if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+    if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
     if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2)} MB`;
     return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   };
@@ -34,7 +31,7 @@
     const s = Math.max(0, Math.floor(sec || 0));
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   };
-  const fmtLocalTime = iso => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const fmtLocalTime = iso => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   function toneNumber(syllable) {
     if (/[āēīōūǖ]/.test(syllable)) return 1;
@@ -43,7 +40,6 @@
     if (/[àèìòùǜ]/.test(syllable)) return 4;
     return 0;
   }
-
   function renderTonePinyin(container, pinyin) {
     container.replaceChildren();
     for (const part of String(pinyin || '').split(/\s+/).filter(Boolean)) {
@@ -66,7 +62,7 @@
   function toast(message, kind = '') {
     const item = el('div', message, `toast ${kind}`.trim());
     $('toast-stack').append(item);
-    setTimeout(() => item.remove(), 3000);
+    setTimeout(() => item.remove(), 2800);
   }
 
   async function copyText(text, btn) {
@@ -76,23 +72,23 @@
       if (btn) {
         const orig = btn.textContent;
         btn.textContent = 'Copied';
-        setTimeout(() => { btn.textContent = orig; }, 1500);
+        setTimeout(() => { btn.textContent = orig; }, 1400);
       }
     } catch {
       toast('Copy failed', 'danger');
     }
   }
 
-  function setPill(node, text, kind = '') {
-    node.className = `pill ${kind}`.trim();
-    node.querySelector('span').textContent = text;
+  function setStateText(node, text, kind = '') {
+    node.textContent = text;
+    node.className = `state-text ${kind}`.trim();
   }
 
   /* ------------------------------------------------------------------ *
    * Appearance
    * ------------------------------------------------------------------ */
   const UI_PREFS_KEY = 'sigoo-server-ui-v2';
-  let uiPrefs = { theme: 'dark', accent: 'neutral', grid: 'static', favVoices: ['zf_001', 'zm_010'], trSource: 'zho_Hans', trTarget: 'eng_Latn', trBeams: 4 };
+  let uiPrefs = { theme: 'dark', accent: 'neutral', grid: 'static', addrMode: 'lan', favVoices: ['zf_001', 'zm_010'], trSource: 'zho_Hans', trTarget: 'eng_Latn', trBeams: 4 };
   try {
     const saved = JSON.parse(localStorage.getItem(UI_PREFS_KEY) || '{}');
     if (saved && typeof saved === 'object') uiPrefs = { ...uiPrefs, ...saved };
@@ -128,7 +124,7 @@
   document.querySelectorAll('[data-set-grid]').forEach(b => b.addEventListener('click', () => { uiPrefs.grid = b.dataset.setGrid; saveUiPrefs(); applyAppearance(); }));
 
   /* ------------------------------------------------------------------ *
-   * SPA Routing
+   * Routing
    * ------------------------------------------------------------------ */
   const ROUTE_TO_PATH = { overview: '/', models: '/models', speech: '/kokoro', kaldi: '/kaldi', translation: '/translation' };
   function pathToRoute(pathname) {
@@ -167,6 +163,12 @@
     if (target.tagName === 'A') e.preventDefault();
     navigate(target.dataset.route);
   });
+  document.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.engine-row[data-route]')) {
+      e.preventDefault();
+      navigate(e.target.dataset.route);
+    }
+  });
   window.addEventListener('popstate', () => navigate(pathToRoute(location.pathname), false));
   window.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -198,44 +200,51 @@
   navigate(activeRoute, false);
 
   /* ------------------------------------------------------------------ *
-   * State & Overview
+   * Overview
    * ------------------------------------------------------------------ */
   let state = null;
   let receivedAt = 0;
   let online = false;
   let pendingModelAction = false;
   let confirmDeleteId = null;
+  let addrMode = uiPrefs.addrMode === 'local' ? 'local' : 'lan';
 
-  document.querySelectorAll('[data-copy-text]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const val = $(btn.dataset.copyText)?.textContent?.trim();
-      if (val && !val.includes('unavailable') && val !== 'Detecting…') copyText(val, btn);
-    });
+  function updateAddressBar() {
+    $('ov-addr-toggle').querySelectorAll('.segment-btn').forEach(b => b.classList.toggle('active', b.dataset.addr === addrMode));
+    const net = state?.setup?.system?.network;
+    const localUrl = net?.local_url || `http://localhost:${location.port || 1111}`;
+    const lanUrl = state?.setup?.client_server_url || net?.primary_lan_url;
+    const chosen = addrMode === 'local' ? localUrl : (lanUrl || localUrl);
+    $('ov-active-url').textContent = chosen;
+  }
+
+  $('ov-addr-toggle').addEventListener('click', e => {
+    const btn = e.target.closest('[data-addr]');
+    if (!btn) return;
+    addrMode = btn.dataset.addr;
+    uiPrefs.addrMode = addrMode;
+    saveUiPrefs();
+    updateAddressBar();
   });
 
-  $('ov-selftest-btn').addEventListener('click', async () => {
-    const btn = $('ov-selftest-btn');
+  $('ov-copy-btn').addEventListener('click', () => copyText($('ov-active-url').textContent.trim(), $('ov-copy-btn')));
+
+  $('ov-check-btn').addEventListener('click', async () => {
+    const btn = $('ov-check-btn');
+    const summary = $('ov-check-summary');
     btn.disabled = true;
-    btn.textContent = 'Testing…';
     ovRipple.setActive(true);
     try {
       const res = await fetch('/setup/self-test', { method: 'POST' });
       const data = await res.json();
-      const box = $('ov-selftest-results');
-      box.hidden = false;
-      box.replaceChildren(...data.checks.map(check => {
-        const row = el('div', '', `selftest-item ${check.ok ? 'ok' : 'fail'}`);
-        const body = document.createElement('div');
-        body.append(el('strong', check.label), el('span', check.detail));
-        row.append(el('span', check.ok ? '✓' : '!', 'mark'), body);
-        return row;
-      }));
-      toast(data.all_ready ? 'All Sigoo checks passed' : 'Self-test complete — install missing models to enable all features', data.all_ready ? 'ok' : '');
+      const passed = data.checks.filter(c => c.ok).length;
+      summary.hidden = false;
+      setStateText(summary, data.all_ready ? `All ${passed} checks passed` : `${passed} of ${data.checks.length} ready`, data.all_ready ? 'ok' : 'warn');
     } catch {
-      toast('Self-test failed', 'danger');
+      summary.hidden = false;
+      setStateText(summary, 'Server unreachable', 'warn');
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Test Connection';
       setTimeout(() => ovRipple.setActive(false), 750);
     }
   });
@@ -247,30 +256,13 @@
     const byId = Object.fromEntries(setup.components.map(c => [c.id, c]));
     const readyCount = [caps.pronunciation, caps.speaking, caps.translation].filter(Boolean).length;
 
-    $('ov-title').textContent = readyCount === 3 ? 'Ready for Sigoo.' : readyCount > 0 ? `${readyCount} of 3 ready.` : 'Download models.';
     $('ov-copy').textContent = readyCount === 3
-      ? 'Speech synthesis, Mandarin scoring, and local translation are online. Paste either address below into Sigoo.'
-      : 'Open Manage Models to download Kokoro, NLLB-200, or Kaldi with one click.';
+      ? 'Local speech, pronunciation, and translation ready for Sigoo.'
+      : readyCount > 0
+        ? `${readyCount} of 3 local engines ready. Download the rest in Models.`
+        : 'Server is running. Open Models to download Kokoro, Kaldi, or NLLB-200.';
 
-    const capItems = [
-      { key: 'pronunciation', label: 'Pronunciation', route: caps.pronunciation ? 'speech' : 'models' },
-      { key: 'speaking', label: 'Speaking', route: caps.speaking ? 'kaldi' : 'models' },
-      { key: 'translation', label: 'Translation', route: caps.translation ? 'translation' : 'models' },
-    ];
-    $('ov-capabilities').replaceChildren(...capItems.map(item => {
-      const ok = caps[item.key];
-      const b = el('button', '', `cap-pill ${ok ? 'ready' : ''}`);
-      b.type = 'button';
-      b.append(document.createElement('i'), el('span', item.label));
-      b.addEventListener('click', () => navigate(item.route));
-      return b;
-    }));
-
-    const net = setup.system.network;
-    $('ov-local-url').textContent = net.local_url || `http://localhost:${location.port || 1111}`;
-    const lan = setup.client_server_url || net.primary_lan_url;
-    $('ov-lan-url').textContent = lan || 'LAN unavailable';
-    $('ov-copy-lan').disabled = !lan;
+    updateAddressBar();
 
     const missing = setup.components.filter(c => !c.installed).length;
     const activeDl = setup.components.some(c => ['downloading', 'building', 'extracting'].includes(c.task?.state));
@@ -278,63 +270,41 @@
     badge.hidden = !activeDl && missing === 0;
     badge.textContent = activeDl ? '…' : String(missing);
 
-    // Engines
+    // 3 quiet text states (no pill spam!)
     const kInst = byId.kokoro?.installed;
-    const kStates = { sleeping: ['Sleeping', ''], loading: ['Loading', 'warn'], generating: ['Running', 'accent'], ready: ['Ready', 'ok'], unloading: ['Unloading', 'warn'] };
-    setPill($('ov-kokoro-pill'), ...(kInst ? (kStates[kokoro.model_state] || ['Sleeping', '']) : ['Missing', 'warn']));
-    $('ov-kokoro-mem').textContent = kokoro.model_loaded ? fmtBytes(kokoro.gpu_allocated_bytes) : '0 MB';
-    $('ov-kokoro-done').textContent = String(kokoro.completed_requests);
-    $('ov-kokoro-load').hidden = !kInst;
-    $('ov-kokoro-unload').hidden = !kInst;
-    $('ov-kokoro-dl').hidden = !!kInst;
-    $('ov-kokoro-load').disabled = pendingModelAction || kokoro.busy || kokoro.model_loaded;
-    $('ov-kokoro-unload').disabled = pendingModelAction || kokoro.busy || !kokoro.model_loaded;
+    if (!kInst) setStateText($('ov-kokoro-state'), 'Not installed', 'warn');
+    else if (kokoro.model_loaded) setStateText($('ov-kokoro-state'), `Ready · ${fmtBytes(kokoro.gpu_allocated_bytes)}`, 'ok');
+    else setStateText($('ov-kokoro-state'), 'Sleeping');
 
-    if (!kaldi.ready) setPill($('ov-kaldi-pill'), 'Missing', 'warn');
-    else if (kaldi.busy) setPill($('ov-kaldi-pill'), 'Running', 'accent');
-    else if (kaldi.worker_loaded) setPill($('ov-kaldi-pill'), 'Ready', 'ok');
-    else setPill($('ov-kaldi-pill'), 'Sleeping', '');
-    $('ov-kaldi-mem').textContent = kaldi.worker_loaded ? fmtBytes(kaldi.worker_resident_bytes) : '0 MB';
-    $('ov-kaldi-done').textContent = String(kaldi.completed);
-    $('ov-kaldi-unload').hidden = !kaldi.ready;
-    $('ov-kaldi-dl').hidden = !!kaldi.ready;
-    $('ov-kaldi-unload').disabled = !kaldi.worker_loaded || kaldi.busy || kaldi.queued > 0;
+    if (!kaldi.ready) setStateText($('ov-kaldi-state'), 'Not installed', 'warn');
+    else if (kaldi.worker_loaded) setStateText($('ov-kaldi-state'), `Ready · ${fmtBytes(kaldi.worker_resident_bytes)}`, 'ok');
+    else setStateText($('ov-kaldi-state'), 'Sleeping');
 
     const tInst = byId.nllb?.installed;
-    const tStates = { sleeping: ['Sleeping', ''], loading: ['Loading', 'warn'], translating: ['Running', 'accent'], ready: ['Ready', 'ok'], unloading: ['Unloading', 'warn'] };
-    setPill($('ov-trans-pill'), ...(tInst ? (tStates[tr.model_state] || ['Sleeping', '']) : ['Missing', 'warn']));
-    $('ov-trans-mem').textContent = tr.model_loaded ? fmtBytes(tr.gpu_allocated_bytes) : '0 MB';
-    $('ov-trans-done').textContent = String(tr.completed_requests);
-    $('ov-trans-load').hidden = !tInst;
-    $('ov-trans-unload').hidden = !tInst;
-    $('ov-trans-dl').hidden = !!tInst;
-    $('ov-trans-load').disabled = pendingModelAction || tr.busy || tr.model_loaded;
-    $('ov-trans-unload').disabled = pendingModelAction || tr.busy || !tr.model_loaded;
+    if (!tInst) setStateText($('ov-trans-state'), 'Not installed', 'warn');
+    else if (tr.model_loaded) setStateText($('ov-trans-state'), `Ready · ${fmtBytes(tr.gpu_allocated_bytes)}`, 'ok');
+    else setStateText($('ov-trans-state'), 'Sleeping');
 
-    // Hardware Ledger
     const hw = setup.system.hardware;
     const plat = setup.system.platform;
-    const tools = setup.system.tools;
     const svc = setup.system.service;
-    $('hw-gpu').textContent = hw.gpu.name;
-    $('hw-vram').textContent = hw.gpu.vram_total_bytes ? `${fmtBytes(hw.gpu.vram_used_bytes)} / ${fmtBytes(hw.gpu.vram_total_bytes)} VRAM` : 'CPU compute';
-    $('hw-os').textContent = plat.os;
-    $('hw-cpu').textContent = `${hw.cpu_count} threads · ${fmtBytes(hw.ram_available_bytes)} free RAM`;
-    $('hw-disk').textContent = `${fmtBytes(hw.disk_free_bytes)} free`;
-    $('hw-tools').textContent = `ffmpeg ${tools.ffmpeg ? '✓' : '✗'} · espeak ${tools.espeak ? '✓' : '✗'}`;
-    $('hw-service').textContent = svc.installed ? (svc.active ? 'Running' : 'Stopped') : 'Manual';
-    $('hw-service-sub').textContent = svc.installed ? (svc.enabled ? 'Starts automatically on boot' : 'Installed') : 'Not installed as service';
+    const parts = [
+      hw.gpu.name,
+      plat.os,
+      `${fmtBytes(hw.disk_free_bytes)} free`,
+      svc.active ? 'Background service' : null,
+    ].filter(Boolean);
+    $('ov-host-line').textContent = parts.join('  ·  ');
   }
 
   /* ------------------------------------------------------------------ *
-   * 02 / Models & Setup
+   * Models
    * ------------------------------------------------------------------ */
   async function triggerInstall(componentId) {
     try {
       const res = await fetch(`/setup/components/${componentId}/install`, { method: 'POST' });
       if (!res.ok) throw new Error(await apiError(res));
       toast(`Installing ${componentId}…`, 'ok');
-      window.SigooLogs?.open('setup');
       refreshAll();
     } catch (err) { toast(err.message, 'danger'); }
   }
@@ -363,23 +333,20 @@
 
   $('install-core-btn').addEventListener('click', async () => {
     const missing = (state?.setup?.components || []).filter(c => !c.installed && c.kind === 'model');
-    if (!missing.length) return toast('All models already installed', 'ok');
+    if (!missing.length) return toast('All models installed', 'ok');
     for (const c of missing) await triggerInstall(c.id);
   });
   document.querySelectorAll('[data-quick-install]').forEach(b => b.addEventListener('click', () => { navigate('models'); triggerInstall(b.dataset.quickInstall); }));
-  $('ov-kokoro-dl').addEventListener('click', () => { navigate('models'); triggerInstall('kokoro'); });
-  $('ov-trans-dl').addEventListener('click', () => { navigate('models'); triggerInstall('nllb'); });
-  $('ov-kaldi-dl').addEventListener('click', () => navigate('models'));
 
   function renderModels() {
     if (!state) return;
     const { components, system } = state.setup;
     const totalUsed = components.reduce((s, c) => s + (c.disk_bytes || 0), 0);
-    setPill($('models-disk-summary'), `${fmtBytes(totalUsed)} used · ${fmtBytes(system.hardware.disk_free_bytes)} free`, '');
+    $('models-disk-summary').textContent = `${fmtBytes(totalUsed)} used · ${fmtBytes(system.hardware.disk_free_bytes)} free on disk.`;
 
     const missingModels = components.filter(c => !c.installed && c.kind === 'model');
-    $('install-core-btn').disabled = missingModels.length === 0;
-    $('install-core-btn').textContent = missingModels.length ? `Download ${missingModels.length} Missing` : 'All Models Installed';
+    $('install-core-btn').hidden = missingModels.length === 0;
+    $('install-core-btn').textContent = `Download ${missingModels.length} Missing`;
 
     $('models-stack').replaceChildren(...components.map(comp => {
       const task = comp.task || {};
@@ -388,20 +355,17 @@
 
       const info = document.createElement('div');
       const titleWrap = el('div', '', 'model-row-title');
-      const badge = el('span', '', 'pill');
-      badge.append(document.createElement('i'), el('span', ''));
-      if (busy) setPill(badge, task.state === 'building' ? 'Building…' : `${Math.round(task.progress || 0)}%`, 'accent');
-      else if (comp.installed) setPill(badge, comp.external ? 'External · Ready' : 'Installed', 'ok');
-      else if (task.state === 'failed') setPill(badge, 'Failed', 'danger');
-      else setPill(badge, 'Not installed', 'warn');
+      const st = el('span', '', 'state-text');
+      if (busy) setStateText(st, task.state === 'building' ? 'Building…' : `${Math.round(task.progress || 0)}%`, 'accent');
+      else if (comp.installed) setStateText(st, 'Installed', 'ok');
+      else if (task.state === 'failed') setStateText(st, 'Failed', 'warn');
+      else setStateText(st, 'Not installed');
 
-      titleWrap.append(el('h2', comp.name), badge);
+      titleWrap.append(el('h2', comp.name), st);
       const desc = el('p', comp.description, 'model-row-desc');
       const meta = el('div', '', 'model-row-meta');
       meta.append(
         el('span', comp.installed ? fmtBytes(comp.disk_bytes) : `~${fmtBytes(comp.estimated_bytes)}`),
-        el('span', '·'),
-        el('span', comp.sigoo_feature),
         el('span', '·'),
         el('span', comp.license),
         el('span', '·'),
@@ -413,11 +377,9 @@
       if (busy) {
         const cancelBtn = el('button', 'Cancel', 'btn btn-sm btn-danger');
         cancelBtn.type = 'button'; cancelBtn.addEventListener('click', () => triggerCancel(comp.id));
-        const logsBtn = el('button', 'Logs', 'btn btn-sm btn-ghost');
-        logsBtn.type = 'button'; logsBtn.addEventListener('click', () => window.SigooLogs?.open('setup'));
-        actions.append(cancelBtn, logsBtn);
+        actions.append(cancelBtn);
       } else if (!comp.installed) {
-        const dlBtn = el('button', comp.kind === 'build' ? 'Build Engine' : 'Download', 'btn btn-primary');
+        const dlBtn = el('button', comp.kind === 'build' ? 'Build' : 'Download', 'btn btn-primary');
         dlBtn.type = 'button';
         dlBtn.disabled = comp.requirements?.length > 0;
         dlBtn.addEventListener('click', () => triggerInstall(comp.id));
@@ -428,14 +390,13 @@
         actions.append(vBtn);
         if (comp.removable) {
           const confirming = confirmDeleteId === comp.id;
-          const delBtn = el('button', confirming ? 'Confirm Delete' : 'Remove', `btn btn-sm ${confirming ? 'btn-danger' : 'btn-ghost'}`);
+          const delBtn = el('button', confirming ? 'Confirm' : 'Remove', `btn btn-sm ${confirming ? 'btn-danger' : 'btn-ghost'}`);
           delBtn.type = 'button'; delBtn.addEventListener('click', () => triggerRemove(comp.id));
           actions.append(delBtn);
         }
       }
 
       row.append(info, actions);
-
       if (busy || task.error) {
         const pw = el('div', '', 'progress-wrap');
         if (busy) {
@@ -458,9 +419,9 @@
 
   let idleInit = false;
   const IDLE_MODELS = [
-    { key: 'kokoro_idle_seconds', label: 'Kokoro Speech', hint: 'GPU · ~550 MB VRAM' },
-    { key: 'kaldi_idle_seconds', label: 'Kaldi Mandarin', hint: 'CPU · resident worker' },
-    { key: 'translation_idle_seconds', label: 'NLLB-200 Translation', hint: 'GPU · ~1.2 GB VRAM' },
+    { key: 'kokoro_idle_seconds', label: 'Kokoro', hint: 'Speech synthesis' },
+    { key: 'kaldi_idle_seconds', label: 'Kaldi', hint: 'Pronunciation & voice search' },
+    { key: 'translation_idle_seconds', label: 'NLLB-200', hint: 'Offline translation' },
   ];
   const IDLE_PRESETS = [
     { label: '5m', sec: 300 }, { label: '15m', sec: 900 }, { label: '30m', sec: 1800 },
@@ -486,7 +447,6 @@
         row.dataset.idleRow = item.key;
         const info = el('div', '', 'idle-row-info');
         info.append(el('strong', item.label), el('span', item.hint));
-        const ctrl = el('div', '', 'idle-row-controls');
         const chips = el('div', '', 'chip-row');
         for (const p of IDLE_PRESETS) {
           const b = el('button', p.label, 'chip');
@@ -495,20 +455,7 @@
           b.addEventListener('click', () => saveIdleSetting(item.key, p.sec));
           chips.append(b);
         }
-        const form = el('form', '', 'idle-custom');
-        const num = document.createElement('input'); num.className = 'input'; num.type = 'number'; num.min = '1'; num.step = 'any'; num.placeholder = 'Custom';
-        const unit = document.createElement('select'); unit.className = 'select';
-        for (const [v, t] of [['60', 'min'], ['1', 'sec'], ['3600', 'hr']]) { const o = el('option', t); o.value = v; unit.append(o); }
-        const btn = el('button', 'Set', 'btn btn-sm'); btn.type = 'submit';
-        form.append(num, unit, btn);
-        form.addEventListener('submit', e => {
-          e.preventDefault();
-          const sec = Number(num.value) * Number(unit.value);
-          if (!Number.isFinite(sec) || sec < 1 || sec > 604800) return toast('Enter 1 sec – 7 days', 'danger');
-          saveIdleSetting(item.key, sec);
-        });
-        ctrl.append(chips, form);
-        row.append(info, ctrl);
+        row.append(info, chips);
         return row;
       }));
     }
@@ -522,7 +469,7 @@
   }
 
   /* ------------------------------------------------------------------ *
-   * 03 / Kokoro Speech Studio
+   * Speech
    * ------------------------------------------------------------------ */
   let allVoices = [], voicesLoading = false, voiceFilter = 'all', speechFormat = 'mp3', spAudioUrl = null, spGenerating = false;
 
@@ -550,11 +497,7 @@
     });
     const sel = $('sp-voice'), prev = sel.value;
     sel.replaceChildren();
-    if (!filtered.length) {
-      sel.append(el('option', allVoices.length ? 'No matching voices' : 'No voices downloaded'));
-      $('sp-voice-count').textContent = `0 / ${allVoices.length}`;
-      return;
-    }
+    if (!filtered.length) { sel.append(el('option', allVoices.length ? 'No match' : 'No voices')); return; }
     const groups = new Map();
     for (const v of filtered) {
       const key = v.description || 'Voices';
@@ -571,7 +514,6 @@
     }
     if (prev && filtered.some(v => v.id === prev)) sel.value = prev;
     else if (filtered.some(v => v.id === 'zf_001')) sel.value = 'zf_001';
-    $('sp-voice-count').textContent = `${filtered.length} voices`;
     syncFavBtn();
   }
 
@@ -582,8 +524,7 @@
   }
 
   $('sp-voice-filters').addEventListener('click', e => {
-    const chip = e.target.closest('[data-vfilter]');
-    if (!chip) return;
+    const chip = e.target.closest('[data-vfilter]'); if (!chip) return;
     voiceFilter = chip.dataset.vfilter;
     $('sp-voice-filters').querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c === chip));
     renderVoiceSelect();
@@ -598,13 +539,12 @@
   });
   document.querySelectorAll('[data-sp-sample]').forEach(b => b.addEventListener('click', () => {
     $('sp-text').value = b.dataset.spSample;
-    $('sp-chars').textContent = `${$('sp-text').value.length} / 500 · Ctrl+Enter`;
+    $('sp-chars').textContent = `${$('sp-text').value.length} / 500`;
     $('sp-text').focus();
   }));
-  $('sp-text').addEventListener('input', () => { $('sp-chars').textContent = `${$('sp-text').value.length} / 500 · Ctrl+Enter`; });
+  $('sp-text').addEventListener('input', () => { $('sp-chars').textContent = `${$('sp-text').value.length} / 500`; });
   $('sp-text').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('sp-form').requestSubmit(); } });
   $('sp-speed').addEventListener('input', () => { $('sp-speed-val').textContent = `${Number($('sp-speed').value).toFixed(2).replace(/0$/, '')}×`; });
-  document.querySelectorAll('[data-sp-speed]').forEach(b => b.addEventListener('click', () => { $('sp-speed').value = b.dataset.spSpeed; $('sp-speed').dispatchEvent(new Event('input')); }));
   $('sp-format-seg').addEventListener('click', e => {
     const btn = e.target.closest('[data-format]'); if (!btn) return;
     speechFormat = btn.dataset.format;
@@ -621,25 +561,23 @@
   });
 
   async function kokoroModelAction(action) {
-    pendingModelAction = true; renderOverview(); renderSpeech();
+    pendingModelAction = true; renderSpeech();
     try {
       const res = await fetch(`/model/${action}`, { method: 'POST' });
       if (!res.ok) throw new Error(await apiError(res));
-      toast(action === 'load' ? 'Kokoro loaded' : 'Kokoro unloaded · VRAM released', 'ok');
+      toast(action === 'load' ? 'Kokoro loaded' : 'Kokoro unloaded', 'ok');
     } catch (err) { toast(err.message, 'danger'); }
     finally { pendingModelAction = false; refreshAll(); }
   }
   $('sp-load').addEventListener('click', () => kokoroModelAction('load'));
   $('sp-unload').addEventListener('click', () => kokoroModelAction('unload'));
-  $('ov-kokoro-load').addEventListener('click', () => kokoroModelAction('load'));
-  $('ov-kokoro-unload').addEventListener('click', () => kokoroModelAction('unload'));
 
   $('sp-form').addEventListener('submit', async e => {
     e.preventDefault(); if (spGenerating) return;
     const text = $('sp-text').value.trim(); if (!text) return;
     spGenerating = true; $('sp-error').hidden = true;
     $('sp-generate').disabled = true; $('sp-generate').textContent = 'Generating…';
-    $('sp-meta').textContent = state?.kokoro?.model_loaded ? 'Synthesizing…' : 'Loading Kokoro & synthesizing…';
+    $('sp-meta').textContent = state?.kokoro?.model_loaded ? 'Synthesizing…' : 'Loading model…';
     spRipple.setActive(true);
     try {
       const res = await fetch('/tts', {
@@ -656,14 +594,14 @@
       const sec = Number(res.headers.get('X-Audio-Duration')) || spWave.duration || 0;
       $('sp-play').disabled = false;
       $('sp-time').textContent = `0:00 / ${fmtAudioTime(sec)}`;
-      $('sp-meta').textContent = `${sec.toFixed(2)}s · ${fmtBytes(blob.size)} · ${speechFormat.toUpperCase()}`;
+      $('sp-meta').textContent = `${sec.toFixed(1)}s · ${fmtBytes(blob.size)}`;
       $('sp-download').href = spAudioUrl;
       $('sp-download').download = `sigoo-speech.${speechFormat}`;
       $('sp-download').hidden = false;
       spAudio.play().catch(() => {});
     } catch (err) {
       $('sp-error').textContent = err.message; $('sp-error').hidden = false;
-      $('sp-meta').textContent = 'Synthesis failed';
+      $('sp-meta').textContent = 'Failed';
     } finally {
       spGenerating = false; spRipple.setActive(false);
       $('sp-generate').textContent = 'Generate'; $('sp-generate').disabled = !online;
@@ -677,33 +615,25 @@
     const inst = state.setup.components.find(c => c.id === 'kokoro')?.installed;
     $('sp-missing-banner').hidden = !!inst;
     const states = { sleeping: ['Sleeping', ''], loading: ['Loading', 'warn'], generating: ['Running', 'accent'], ready: ['Ready', 'ok'], unloading: ['Unloading', 'warn'] };
-    setPill($('sp-status-pill'), ...(inst ? (states[k.model_state] || ['Sleeping', '']) : ['Not installed', 'warn']));
+    setStateText($('sp-state-text'), ...(inst ? (states[k.model_state] || ['Sleeping', '']) : ['Not installed', 'warn']));
     $('sp-vram').textContent = k.model_loaded ? fmtBytes(k.gpu_allocated_bytes) : '0 MB';
-    $('sp-queue').textContent = k.requests.length ? `${k.queued} waiting` : 'Idle';
-    $('sp-done').textContent = String(k.completed_requests);
     $('sp-load').disabled = !inst || pendingModelAction || k.busy || k.model_loaded;
     $('sp-unload').disabled = !inst || pendingModelAction || k.busy || !k.model_loaded;
     $('sp-generate').disabled = !online || !inst || spGenerating;
 
     const recent = k.recent_requests || [];
-    $('sp-history-empty').hidden = recent.length > 0;
-    $('sp-history-summary').textContent = `${k.completed_requests} completed${k.failed_requests ? ` · ${k.failed_requests} failed` : ''}`;
+    $('sp-history-count').textContent = String(recent.length);
     $('sp-history-list').replaceChildren(...recent.map(r => {
       const li = el('li', '', 'ledger-row');
       const left = document.createElement('div');
-      left.style.display = 'flex'; left.style.gap = '12px'; left.style.alignItems = 'baseline'; left.style.minWidth = '0';
-      left.append(el('strong', r.voice), el('span', r.text || (r.kind === 'speech' ? '' : 'Model control'), 'ledger-preview'));
+      left.style.display = 'flex'; left.style.gap = '12px'; left.style.minWidth = '0';
+      left.append(el('strong', r.voice), el('span', r.text || 'Model control', 'ledger-preview'));
       const right = document.createElement('div');
       right.style.display = 'flex'; right.style.gap = '12px'; right.style.alignItems = 'center';
-      right.append(el('small', `${r.elapsed_seconds}s`), el('time', fmtLocalTime(r.finished_at)));
+      right.append(el('time', fmtLocalTime(r.finished_at)));
       if (r.text) {
-        const reuse = el('button', 'Reuse', 'btn btn-sm btn-ghost');
-        reuse.type = 'button';
-        reuse.addEventListener('click', () => {
-          $('sp-text').value = r.text;
-          $('sp-chars').textContent = `${r.text.length} / 500 · Ctrl+Enter`;
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        });
+        const reuse = el('button', 'Reuse', 'btn btn-sm btn-ghost'); reuse.type = 'button';
+        reuse.addEventListener('click', () => { $('sp-text').value = r.text; $('sp-chars').textContent = `${r.text.length} / 500`; window.scrollTo({ top: 0, behavior: 'smooth' }); });
         right.append(reuse);
       }
       li.append(left, right);
@@ -721,7 +651,7 @@
   }
 
   /* ------------------------------------------------------------------ *
-   * 04 / Kaldi Pronunciation Lab
+   * Pronunciation
    * ------------------------------------------------------------------ */
   const ka = {
     mode: 'practice', phrases: [], selected: null, busy: false, recording: false, starting: false,
@@ -737,7 +667,7 @@
     $('ka-transcribe-head').hidden = mode !== 'transcribe';
     $('ka-custom-head').hidden = mode !== 'custom';
     $('ka-transcribe-opt').hidden = mode === 'transcribe';
-    $('ka-feedback-title').textContent = mode === 'transcribe' ? 'Voice Search Result' : 'Pronunciation Breakdown';
+    $('ka-feedback-title').textContent = mode === 'transcribe' ? 'Result' : 'Feedback';
     $('ka-transcript-card').hidden = mode !== 'transcribe';
     $('ka-results').hidden = mode === 'transcribe';
     if (mode === 'practice' && ka.selected) renderKaldiPlaceholders();
@@ -786,7 +716,7 @@
       top.append(el('span', s.hanzi, 'syllable-hanzi'), el('span', '—', 'syllable-mark'));
       const py = el('div', '', 'syllable-py');
       renderTonePinyin(py, s.pinyin);
-      card.append(top, py, el('div', 'Awaiting take', 'section-meta'));
+      card.append(top, py);
       return card;
     }));
     $('ka-feedback-summary').textContent = 'Awaiting recording';
@@ -798,7 +728,7 @@
   function renderKaldiResult(data) {
     ka.currentData = data;
     if (data.transcription) {
-      $('ka-transcript-big').textContent = data.transcription.text || '(no speech recognized)';
+      $('ka-transcript-big').textContent = data.transcription.text || '(nothing recognized)';
       $('ka-transcript-card').hidden = false;
     } else if (ka.mode !== 'transcribe') $('ka-transcript-card').hidden = true;
 
@@ -808,15 +738,10 @@
         const card = el('article', '', `syllable-card ${s.overall_band}`);
         const top = el('div', '', 'syllable-top');
         top.append(el('span', s.hanzi, 'syllable-hanzi'), el('span', BAND_MARKS[s.overall_band] || '?', 'syllable-mark'));
-        const py = el('div', '', 'syllable-py');
-        renderTonePinyin(py, s.pinyin);
+        const py = el('div', '', 'syllable-py'); renderTonePinyin(py, s.pinyin);
         const m1 = el('div', '', 'syllable-metric'); m1.append(el('span', 'Sound'), el('strong', BAND_LABELS[s.sound_band] || s.sound_band, s.sound_band));
         const m2 = el('div', '', 'syllable-metric'); m2.append(el('span', 'Tone'), el('strong', BAND_LABELS[s.tone_band] || s.tone_band, s.tone_band));
-        const det = el('details', '', 'calm-details'); det.style.marginTop = '6px'; det.style.paddingTop = '8px';
-        det.append(el('summary', 'Phone GOP'));
-        if (s.tip) det.append(el('p', s.tip, 'section-meta'));
-        for (const ph of s.phones || []) det.append(el('div', `${ph.phone}: ${ph.sound_gop.toFixed(2)}${ph.tone_gop !== null ? ` / tone ${ph.tone_gop.toFixed(2)}` : ''}`, 'section-meta'));
-        card.append(top, py, m1, m2, det);
+        card.append(top, py, m1, m2);
         return card;
       }));
       const sounds = data.syllables.filter(s => s.sound_band === 'good').length;
@@ -828,20 +753,12 @@
     $('ka-zip').href = data.archive_url; $('ka-zip').download = `kaldi-${data.job_id}.zip`;
     $('ka-json-link').href = `/kaldi/jobs/${data.job_id}/result`;
     $('ka-delete-job').disabled = false;
-    $('ka-metrics').replaceChildren(...[
-      `${data.timings.analysis_seconds.toFixed(2)}s`, `${data.timings.real_time_factor.toFixed(2)}× RTF`,
-      `${data.native.cold_start ? 'cold' : 'warm'} CPU`, `${data.native.input_frames} MFCC`, `${data.native.output_frames} neural`,
-    ].map(t => el('span', t, 'pill')));
-    $('ka-artifacts').replaceChildren(...(data.artifacts || []).map(f => {
-      const a = el('a', `${f.name} · ${fmtBytes(f.bytes)}`, 'chip'); a.href = f.url; a.download = f.name; return a;
-    }));
-    $('ka-raw-json').textContent = JSON.stringify(data, null, 2);
     $('ka-matrix-out').textContent = 'Select a matrix to inspect frames.'; $('ka-matrix-next').disabled = true;
   }
 
-  $('ka-listen').addEventListener('click', () => { kaPlayback.pause(); $('ka-ref-audio').currentTime = 0; $('ka-ref-audio').play().catch(() => toast('Reference audio unavailable', 'danger')); });
+  $('ka-listen').addEventListener('click', () => { kaPlayback.pause(); $('ka-ref-audio').currentTime = 0; $('ka-ref-audio').play().catch(() => toast('Reference unavailable', 'danger')); });
   $('ka-copy-tx').addEventListener('click', () => copyText($('ka-transcript-big').textContent, $('ka-copy-tx')));
-  $('ka-send-tts').addEventListener('click', () => { const t = $('ka-transcript-big').textContent.trim(); if (!t || t.startsWith('(')) return; $('sp-text').value = t; $('sp-chars').textContent = `${t.length} / 500 · Ctrl+Enter`; navigate('speech'); });
+  $('ka-send-tts').addEventListener('click', () => { const t = $('ka-transcript-big').textContent.trim(); if (!t || t.startsWith('(')) return; $('sp-text').value = t; $('sp-chars').textContent = `${t.length} / 500`; navigate('speech'); });
   $('ka-send-trans').addEventListener('click', () => { const t = $('ka-transcript-big').textContent.trim(); if (!t || t.startsWith('(')) return; $('tr-input').value = t; $('tr-chars').textContent = `${t.length} / 2000`; navigate('translation'); });
 
   function updateKaldiControls() {
@@ -868,13 +785,13 @@
 
   async function runKaldiAnalysis(blob) {
     ka.busy = true; updateKaldiControls(); kaRipple.setActive(true);
-    $('ka-msg').textContent = 'Uploading & analyzing…';
+    $('ka-msg').textContent = 'Analyzing…';
     try {
       const params = new URLSearchParams();
       if (ka.mode === 'transcribe') params.set('mode', 'transcribe');
       else if (ka.mode === 'custom') {
         const text = $('ka-custom-text').value.trim(), phones = $('ka-custom-phones').value.trim();
-        if (!text || !phones) throw new Error('Enter both expected text and Kaldi phones.');
+        if (!text || !phones) throw new Error('Enter both text and Kaldi phones.');
         params.set('mode', $('ka-include-transcript').checked ? 'both' : 'score');
         params.set('text', text); params.set('phones', phones);
       } else {
@@ -885,7 +802,6 @@
       if (!res.ok) throw new Error(await apiError(res));
       let job = await res.json();
       while (!['completed', 'failed', 'cancelled'].includes(job.status)) {
-        $('ka-msg').textContent = job.status === 'queued' ? `Queued (#${job.queue_position})…` : `Analyzing · ${job.stage}…`;
         await new Promise(r => setTimeout(r, 450));
         const st = await fetch(`/kaldi/jobs/${job.id}`);
         if (!st.ok) throw new Error(await apiError(st));
@@ -920,7 +836,7 @@
     ka.raf = requestAnimationFrame(drawMicLive);
   }
   async function startRecording() {
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast('Mic requires localhost or HTTPS — use Upload Audio.', 'danger');
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast('Mic requires localhost or HTTPS — use Upload.', 'danger');
     ka.starting = true; kaWave.clear(); updateKaldiControls(); $('ka-ref-audio').pause(); kaPlayback.pause();
     try {
       ka.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -936,7 +852,7 @@
       } catch { ka.analyser = null; }
       ka.starting = false; ka.recording = true; ka.start = performance.now();
       ka.recorder.start(250); updateKaldiControls(); drawMicLive();
-      $('ka-msg').textContent = 'Recording… press Space or Stop when finished.';
+      $('ka-msg').textContent = 'Recording… press Space or Stop when done.';
       ka.timer = setInterval(() => {
         const sec = Math.floor((performance.now() - ka.start) / 1000);
         $('ka-timer').textContent = `00:${String(sec).padStart(2, '0')}`;
@@ -950,15 +866,13 @@
   $('ka-upload-btn').addEventListener('click', () => $('ka-upload').click());
   $('ka-upload').addEventListener('change', () => { const f = $('ka-upload').files[0]; $('ka-upload').value = ''; if (f && !ka.busy && !ka.recording) { setKaldiBlob(f); runKaldiAnalysis(f); } });
   $('ka-rescore').addEventListener('click', () => ka.blob && runKaldiAnalysis(ka.blob));
-
   const studioCard = $('ka-studio-card');
   studioCard.addEventListener('dragover', e => { e.preventDefault(); studioCard.classList.add('dropzone-active'); });
   studioCard.addEventListener('dragleave', () => studioCard.classList.remove('dropzone-active'));
   studioCard.addEventListener('drop', e => { e.preventDefault(); studioCard.classList.remove('dropzone-active'); const f = e.dataTransfer?.files?.[0]; if (f && !ka.busy && !ka.recording) { setKaldiBlob(f); runKaldiAnalysis(f); } });
   window.addEventListener('keydown', e => {
     if (activeRoute !== 'kaldi' || e.code !== 'Space' || e.repeat) return;
-    const tag = document.activeElement?.tagName;
-    if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(tag)) return;
+    if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(document.activeElement?.tagName)) return;
     if (!state?.kaldi?.ready || ka.busy || ka.starting) return;
     e.preventDefault(); ka.recording ? stopRecording() : startRecording();
   });
@@ -970,8 +884,7 @@
       if (!res.ok) throw new Error(await apiError(res));
       const data = await res.json();
       ka.matrixName = name; ka.matrixOffset = data.next_offset;
-      $('ka-matrix-out').textContent = `${data.name}: ${data.rows}×${data.columns}\n\n` +
-        data.values.map((r, i) => `${offset + i}: ${r.slice(0, 12).map(n => n.toFixed(3)).join(' ')}`).join('\n');
+      $('ka-matrix-out').textContent = `${data.name}: ${data.rows}×${data.columns}\n\n` + data.values.map((r, i) => `${offset + i}: ${r.slice(0, 12).map(n => n.toFixed(3)).join(' ')}`).join('\n');
       $('ka-matrix-next').disabled = data.next_offset === null;
     } catch (err) { $('ka-matrix-out').textContent = err.message; }
   }
@@ -980,41 +893,40 @@
   $('ka-delete-job').addEventListener('click', async () => {
     if (!ka.currentData) return;
     const res = await fetch(`/kaldi/jobs/${ka.currentData.job_id}`, { method: 'DELETE' });
-    if (res.ok) { $('ka-delete-job').disabled = true; toast('Job artifacts deleted'); refreshAll(); }
+    if (res.ok) { $('ka-delete-job').disabled = true; toast('Deleted'); refreshAll(); }
   });
-
-  async function unloadKaldi() {
+  $('ka-unload').addEventListener('click', async () => {
     try {
       const res = await fetch('/kaldi/worker/unload', { method: 'POST' });
       if (!res.ok) throw new Error(await apiError(res));
-      toast('Kaldi CPU worker released', 'ok'); refreshAll();
+      toast('CPU worker released', 'ok'); refreshAll();
     } catch (err) { toast(err.message, 'danger'); }
-  }
-  $('ka-unload').addEventListener('click', unloadKaldi);
-  $('ov-kaldi-unload').addEventListener('click', unloadKaldi);
+  });
 
   function renderKaldi() {
     if (!state) return;
     const k = state.kaldi;
     $('ka-missing-banner').hidden = !!k.ready;
-    $('ka-worker-state').textContent = !k.ready ? 'Missing' : k.busy ? 'Running' : k.worker_loaded ? `PID ${k.worker_pid}` : 'Sleeping';
+    if (!k.ready) setStateText($('ka-worker-state'), 'Not installed', 'warn');
+    else if (k.busy) setStateText($('ka-worker-state'), 'Running', 'accent');
+    else if (k.worker_loaded) setStateText($('ka-worker-state'), 'Ready', 'ok');
+    else setStateText($('ka-worker-state'), 'Sleeping');
     $('ka-ram').textContent = k.worker_loaded ? fmtBytes(k.worker_resident_bytes) : '0 MB';
     $('ka-unload').disabled = !k.worker_loaded || k.busy || k.queued > 0;
     const jobs = k.requests || [];
-    $('ka-jobs-count').textContent = String(jobs.length);
     $('ka-jobs-meta').textContent = String(jobs.length);
     $('ka-jobs-list').replaceChildren(...jobs.map(j => {
       const row = el('div', '', 'ledger-row');
       const del = el('button', j.status === 'running' || j.status === 'queued' ? 'Cancel' : 'Delete', 'btn btn-sm btn-ghost');
       del.type = 'button'; del.addEventListener('click', async () => { await fetch(`/kaldi/jobs/${j.id}`, { method: 'DELETE' }); refreshAll(); });
-      row.append(el('strong', `${j.expected_text || j.mode} · ${j.status} (${j.elapsed_seconds}s)`), del);
+      row.append(el('strong', `${j.expected_text || j.mode} · ${j.status}`), del);
       return row;
     }));
     updateKaldiControls();
   }
 
   /* ------------------------------------------------------------------ *
-   * 05 / NLLB-200 Translation
+   * Translate
    * ------------------------------------------------------------------ */
   let trBusy = false, langsLoading = false, trBeams = uiPrefs.trBeams || 4, trSpeakUrl = null;
 
@@ -1028,9 +940,9 @@
       if (!data.languages?.length) return;
       for (const id of ['tr-source', 'tr-target']) {
         const sel = $(id), common = document.createElement('optgroup'), all = document.createElement('optgroup');
-        common.label = 'Common'; all.label = 'All NLLB-200';
+        common.label = 'Common'; all.label = 'All languages';
         for (const lang of data.languages) {
-          const opt = el('option', lang.name === lang.code ? lang.code : `${lang.name} · ${lang.code}`);
+          const opt = el('option', lang.name === lang.code ? lang.code : `${lang.name}`);
           opt.value = lang.code;
           (lang.name === lang.code ? all : common).append(opt);
         }
@@ -1082,25 +994,22 @@
   });
 
   async function transModelAction(action) {
-    pendingModelAction = true; renderOverview(); renderTranslation();
+    pendingModelAction = true; renderTranslation();
     try {
       const res = await fetch(`/translate/model/${action}`, { method: 'POST' });
       if (!res.ok) throw new Error(await apiError(res));
-      toast(action === 'load' ? 'NLLB-200 loaded' : 'NLLB-200 unloaded · VRAM released', 'ok');
+      toast(action === 'load' ? 'NLLB-200 loaded' : 'NLLB-200 unloaded', 'ok');
     } catch (err) { toast(err.message, 'danger'); }
     finally { pendingModelAction = false; refreshAll(); }
   }
   $('tr-load').addEventListener('click', () => transModelAction('load'));
   $('tr-unload').addEventListener('click', () => transModelAction('unload'));
-  $('ov-trans-load').addEventListener('click', () => transModelAction('load'));
-  $('ov-trans-unload').addEventListener('click', () => transModelAction('unload'));
 
   $('tr-form').addEventListener('submit', async e => {
     e.preventDefault(); if (trBusy) return;
     const text = $('tr-input').value.trim(); if (!text) return;
     if ($('tr-source').value === $('tr-target').value) return toast('Choose two different languages', 'danger');
     trBusy = true; $('tr-error').hidden = true; $('tr-submit').disabled = true; $('tr-submit').textContent = 'Translating…';
-    $('tr-form-status').textContent = state?.translation?.model_loaded ? 'Translating…' : 'Loading NLLB-200…';
     trRipple.setActive(true);
     try {
       const res = await fetch('/translate', {
@@ -1112,7 +1021,7 @@
       $('tr-output').value = data.translation;
       $('tr-copy').disabled = !data.translation;
       $('tr-speak').disabled = !data.translation || !state?.kokoro?.installed;
-      $('tr-form-status').textContent = `${data.segments.length} sent · ${data.elapsed_seconds.toFixed(2)}s · ${data.device}`;
+      $('tr-form-status').textContent = `${data.elapsed_seconds.toFixed(2)}s`;
       $('tr-segments-count').textContent = String(data.segments.length);
       $('tr-segments-box').hidden = data.segments.length < 2;
       $('tr-segments-list').replaceChildren(...data.segments.map(seg => {
@@ -1121,7 +1030,7 @@
         return li;
       }));
     } catch (err) {
-      $('tr-error').textContent = err.message; $('tr-error').hidden = false; $('tr-form-status').textContent = 'Failed';
+      $('tr-error').textContent = err.message; $('tr-error').hidden = false;
     } finally {
       trBusy = false; trRipple.setActive(false); $('tr-submit').textContent = 'Translate'; $('tr-submit').disabled = !online; refreshAll();
     }
@@ -1133,32 +1042,25 @@
     const inst = state.setup.components.find(c => c.id === 'nllb')?.installed;
     $('tr-missing-banner').hidden = !!inst;
     const states = { sleeping: ['Sleeping', ''], loading: ['Loading', 'warn'], translating: ['Running', 'accent'], ready: ['Ready', 'ok'], unloading: ['Unloading', 'warn'] };
-    setPill($('tr-status-pill'), ...(inst ? (states[t.model_state] || ['Sleeping', '']) : ['Not installed', 'warn']));
+    setStateText($('tr-state-text'), ...(inst ? (states[t.model_state] || ['Sleeping', '']) : ['Not installed', 'warn']));
     $('tr-vram').textContent = t.model_loaded ? fmtBytes(t.gpu_allocated_bytes) : '0 MB';
-    $('tr-done').textContent = String(t.completed_requests);
     $('tr-load').disabled = !inst || pendingModelAction || t.busy || t.model_loaded;
     $('tr-unload').disabled = !inst || pendingModelAction || t.busy || !t.model_loaded;
     $('tr-submit').disabled = !online || !inst || trBusy;
 
     const recent = t.recent_requests || [];
-    $('tr-history-empty').hidden = recent.length > 0;
-    $('tr-history-summary').textContent = `${t.completed_requests} completed${t.failed_requests ? ` · ${t.failed_requests} failed` : ''}`;
+    $('tr-history-count').textContent = String(recent.length);
     $('tr-history-list').replaceChildren(...recent.map(r => {
       const li = el('li', '', 'ledger-row');
       const left = document.createElement('div');
-      left.style.display = 'flex'; left.style.gap = '12px'; left.style.alignItems = 'baseline'; left.style.minWidth = '0';
+      left.style.display = 'flex'; left.style.gap = '12px'; left.style.minWidth = '0';
       left.append(el('strong', r.label), el('span', r.text ? `${r.text} → ${r.translation || ''}` : 'Model control', 'ledger-preview'));
       const right = document.createElement('div');
       right.style.display = 'flex'; right.style.gap = '12px'; right.style.alignItems = 'center';
-      right.append(el('small', `${r.elapsed_seconds.toFixed(2)}s`), el('time', fmtLocalTime(r.finished_at)));
+      right.append(el('time', fmtLocalTime(r.finished_at)));
       if (r.text) {
-        const loadBtn = el('button', 'Load', 'btn btn-sm btn-ghost');
-        loadBtn.type = 'button';
-        loadBtn.addEventListener('click', () => {
-          $('tr-input').value = r.text; $('tr-output').value = r.translation || '';
-          $('tr-copy').disabled = !r.translation; $('tr-chars').textContent = `${r.text.length} / 2000`;
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        });
+        const loadBtn = el('button', 'Load', 'btn btn-sm btn-ghost'); loadBtn.type = 'button';
+        loadBtn.addEventListener('click', () => { $('tr-input').value = r.text; $('tr-output').value = r.translation || ''; $('tr-copy').disabled = !r.translation; $('tr-chars').textContent = `${r.text.length} / 2000`; window.scrollTo({ top: 0, behavior: 'smooth' }); });
         right.append(loadBtn);
       }
       li.append(left, right);
@@ -1181,17 +1083,11 @@
   function tick() {
     if (!state || !online) return;
     const elapsed = (performance.now() - receivedAt) / 1000;
-    $('ov-uptime').textContent = `Uptime ${fmtDuration(state.kokoro.uptime_seconds + elapsed)}`;
-    const fmtIdle = (loaded, remaining) => !loaded ? 'Sleeping' : remaining == null ? 'Never' : Math.max(0, remaining - elapsed) > 0 ? fmtClock(remaining - elapsed) : 'Unloading';
-    const kIdle = fmtIdle(state.kokoro.model_loaded, state.kokoro.idle_remaining_seconds);
-    const kaIdle = fmtIdle(state.kaldi.worker_loaded, state.kaldi.idle_remaining_seconds);
-    const tIdle = fmtIdle(state.translation.model_loaded, state.translation.idle_remaining_seconds);
-    $('ov-kokoro-idle').textContent = kIdle;
-    $('ov-kaldi-idle').textContent = kaIdle;
-    $('ov-trans-idle').textContent = tIdle;
-    $('sp-idle').textContent = kIdle;
-    $('ka-idle').textContent = kaIdle;
-    $('tr-idle').textContent = tIdle;
+    $('ov-uptime').textContent = `Up ${fmtDuration(state.kokoro.uptime_seconds + elapsed)}`;
+    const fmtIdle = (loaded, remaining) => !loaded ? '—' : remaining == null ? 'Never' : Math.max(0, remaining - elapsed) > 0 ? fmtClock(remaining - elapsed) : 'Unloading';
+    $('sp-idle').textContent = fmtIdle(state.kokoro.model_loaded, state.kokoro.idle_remaining_seconds);
+    $('ka-idle').textContent = fmtIdle(state.kaldi.worker_loaded, state.kaldi.idle_remaining_seconds);
+    $('tr-idle').textContent = fmtIdle(state.translation.model_loaded, state.translation.idle_remaining_seconds);
   }
 
   let pollTimer = null;
@@ -1205,7 +1101,6 @@
       receivedAt = performance.now();
       online = true;
       $('server-dot').className = 'brand-dot online';
-      setPill($('server-status-label'), 'Online', 'ok');
       $('offline-banner').hidden = true;
       renderOverview(); renderModels(); renderIdleSettings(); renderSpeech(); renderKaldi(); renderTranslation(); tick();
       if (state.kokoro.installed && (!prevKokoro || !allVoices.length)) loadVoices();
@@ -1213,7 +1108,6 @@
     } catch {
       online = false;
       $('server-dot').className = 'brand-dot offline';
-      setPill($('server-status-label'), 'Offline', 'danger');
       $('offline-banner').hidden = false;
     }
   }

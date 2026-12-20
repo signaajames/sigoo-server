@@ -11,7 +11,6 @@
   const savePrefs = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs)); } catch {} };
 
   const fab = document.getElementById('logs-fab');
-  const fabDot = document.getElementById('logs-fab-dot');
   const dock = document.getElementById('logs-dock');
   if (!dock || !fab) return;
   const resize = document.getElementById('logs-resize');
@@ -132,14 +131,12 @@
 
   const stream = new EventSource('/events');
   stream.onopen = () => {
-    conn.textContent = 'live';
+    conn.textContent = 'Live';
     conn.classList.add('live');
-    fabDot.classList.add('live');
   };
   stream.onerror = () => {
-    conn.textContent = 'reconnecting…';
+    conn.textContent = 'Reconnecting…';
     conn.classList.remove('live');
-    fabDot.classList.remove('live');
   };
   stream.addEventListener('log', receive);
   stream.addEventListener('job', receive);
