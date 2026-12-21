@@ -153,13 +153,18 @@ class NativeWorker:
                 threading.Thread(target=stdout, daemon=True, name='kaldi-protocol').start()
                 threading.Thread(target=stderr, daemon=True, name='kaldi-native-logs').start()
                 if self.wait(cancel, 60) != 'READY':
+                    self.close()
                     raise RuntimeError('Kaldi failed to initialize')
                 self.loads += 1
                 log('Resident Kaldi model ready.')
-            self.process.stdin.write(f'{wav}\t{folder}\t{mode}\n')
-            self.process.stdin.flush()
+            try:
+                self.process.stdin.write(f'{wav}\t{folder}\t{mode}\n')
+                self.process.stdin.flush()
+            except OSError:
+                self.close()
+                raise RuntimeError('Kaldi worker stopped unexpectedly') from None
             response = self.wait(cancel, 90).split('\t')
-            if response[0] != 'DONE':
+            if response[0] != 'DONE' or len(response) < 6:
                 self.close()
                 raise InputError('Kaldi could not process that recording; see the job log.')
             return dict(cold_start=cold, model_loads=self.loads, worker_pid=self.process.pid,
@@ -355,13 +360,13 @@ class KaldiEngine:
                                top_acoustic_phones=[self.phone_names[i] for i in ranked[:5]],
                                acoustic_alternatives=[dict(phone=self.phone_names[i], log_posterior=float(lpp[i]),
                                    log_posterior_gap=float(lpp[phone_id] - lpp[i])) for i in ranked[:5]])
-                if '_' in segment['phone']:
+                if '_' in segment['phone'] and tones:
                     best = max(tones, key=lambda i: lpp[i])
                     segment.update(tone_gop=float(lpp[phone_id] - lpp[best]), preferred_tone_phone=self.phone_names[best])
                 full_features.append(dict(segment=index, key=key, phone_ids=list(range(count)),
                     log_phone_posteriors=[float(v) if np.isfinite(v) else None for v in lpp],
                     log_posterior_ratios=[float(v) if np.isfinite(v) else None for v in vector[count + 1:]]))
-            if not all(np.isfinite(s['gop']) and np.isfinite(s['sound_gop']) for s in segments):
+            if not all(np.isfinite(s['gop']) and np.isfinite(s['sound_gop']) and (s['tone_gop'] is None or np.isfinite(s['tone_gop'])) for s in segments):
                 raise InputError('The model produced an unusable score; try a clearer recording.')
             result.update(summarize(dict(phones=segments, duration_seconds=duration), phrase))
             result.update(phones=segments, expected_text=phrase['chinese'], reference=phrase,

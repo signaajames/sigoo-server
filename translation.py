@@ -27,14 +27,27 @@ COMMON_LANGUAGES = {
 UNSPACED = ('zho_', 'yue_', 'jpn_', 'tha_', 'mya_', 'khm_', 'lao_', 'bod_')
 
 
+_LANG_CACHE = {'path': None, 'mtime': None, 'codes': []}
+
+
 def language_codes():
     """Read the codes from the tokenizer files without importing transformers."""
+    path = MODEL_DIR / 'special_tokens_map.json'
     try:
-        special = json.loads((MODEL_DIR / 'special_tokens_map.json').read_text())
+        mtime = path.stat().st_mtime_ns
+    except OSError:
+        _LANG_CACHE.update(path=path, mtime=None, codes=[])
+        return []
+    if _LANG_CACHE['path'] == path and _LANG_CACHE['mtime'] == mtime:
+        return list(_LANG_CACHE['codes'])
+    try:
+        special = json.loads(path.read_text())
     except (OSError, ValueError):
         return []
     tokens = special.get('additional_special_tokens', [])
-    return sorted({token if isinstance(token, str) else token.get('content') for token in tokens} - {None})
+    codes = sorted({token if isinstance(token, str) else token.get('content') for token in tokens} - {None})
+    _LANG_CACHE.update(path=path, mtime=mtime, codes=codes)
+    return list(codes)
 
 
 def languages():

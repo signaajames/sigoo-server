@@ -106,14 +106,15 @@ class ModelManager:
         self.tasks = {}
         self.active_cancel = {}
         self.active_threads = {}
+        self.removing = set()
         self.stopped = False
 
-    def _publish(self, message, component_id=None, level='INFO', **data):
+    def _publish(self, message, component_id=None, level='INFO', kind='setup', **data):
         self.hub.publish(
             message,
             source='setup',
             level=level,
-            kind='setup',
+            kind=kind,
             component_id=component_id,
             **data,
         )
@@ -163,6 +164,8 @@ class ModelManager:
             'path': str(model_dir),
             'external': not _is_within(model_dir, self.root),
             'removable': _is_within(model_dir, self.root) and model_dir.exists(),
+            'storage_label': 'Local' if _is_within(model_dir, self.root) else 'Shared',
+            'removable_note': None if _is_within(model_dir, self.root) else 'Stored outside this server directory. Remove it manually from its folder if needed.',
             'details': f'{len(voices)} voices' if installed else 'Not downloaded',
             'requirements': [],
         }
@@ -187,6 +190,8 @@ class ModelManager:
             'path': str(model_dir),
             'external': not _is_within(model_dir, self.root),
             'removable': _is_within(model_dir, self.root) and model_dir.exists(),
+            'storage_label': 'Local' if _is_within(model_dir, self.root) else 'Shared',
+            'removable_note': None if _is_within(model_dir, self.root) else 'Stored outside this server directory. Remove it manually from its folder if needed.',
             'details': f'{langs} languages' if installed else 'Not downloaded',
             'requirements': [],
         }
@@ -203,17 +208,14 @@ class ModelManager:
         managed_root = self.root / 'models/kaldi/aidatatang_asr'
         disk_target = model_dir.parents[2] if installed and len(model_dir.parents) >= 3 else managed_root
         external = installed and not _is_within(disk_target, self.root)
-        if installed and external:
-            rel = os.path.relpath(disk_target, self.root)
-            loc = rel if not rel.startswith('../../..') else disk_target.name
-            details = loc
-        elif installed:
-            details = 'Local'
-        else:
-            details = 'Not downloaded'
+        details = 'Scoring & search' if installed else 'Not downloaded'
+        removable_note = (
+            'Stored outside this server folder to share disk space. Delete it from its folder if you want to remove it.'
+            if external else None
+        )
         return {
             'id': 'kaldi_model',
-            'name': 'Kaldi Mandarin Model',
+            'name': 'Mandarin Acoustic Model',
             'category': 'kaldi',
             'kind': 'model',
             'sigoo_feature': 'Speaking practice & voice search (/kaldi/score)',
@@ -223,9 +225,11 @@ class ModelManager:
             'estimated_bytes': 245 * 1024 * 1024,
             'installed': installed,
             'disk_bytes': _dir_size_bytes(disk_target) if disk_target.exists() else 0,
-            'path': str(model_dir),
+            'path': str(disk_target if installed else managed_root),
             'external': external,
             'removable': (not external) and managed_root.exists(),
+            'storage_label': 'Shared' if external else 'Local',
+            'removable_note': removable_note,
             'details': details,
             'requirements': [],
         }
@@ -243,26 +247,32 @@ class ModelManager:
         has_blas = (self.root / 'vendor/openblas/usr/lib/libopenblas.so').is_file()
         blas_label = 'OpenBLAS' if has_blas else 'system BLAS'
         if installed:
-            details = f'External Kaldi tools · {blas_label}' if external else f'Built locally · {blas_label}'
+            details = 'Shared build' if external else 'Local CPU'
         elif missing_tools:
-            details = f'Missing build tools: {", ".join(missing_tools)}'
+            details = f'Needs: {", ".join(missing_tools)}'
         else:
             details = 'Ready to build (5–15 min once)'
+        removable_note = (
+            f'Runs on {blas_label}. Removing deletes only the server binary; your shared Kaldi checkout stays untouched.'
+            if external else f'Runs locally on {blas_label}.'
+        )
         return {
             'id': 'kaldi_engine',
             'name': 'Kaldi CPU Engine',
             'category': 'kaldi',
             'kind': 'build',
-            'sigoo_feature': 'Resident C++ inference worker for Kaldi',
-            'description': 'Native C++ worker for local pronunciation analysis and speech recognition.',
+            'sigoo_feature': 'Resident inference worker for Kaldi',
+            'description': 'Runs pronunciation scoring and voice search locally on CPU.',
             'source': 'github.com/kaldi-asr/kaldi',
             'license': 'Apache 2.0',
             'estimated_bytes': 120 * 1024 * 1024,
             'installed': installed,
-            'disk_bytes': _dir_size_bytes(self.root / 'build') + (_dir_size_bytes(self.root / 'vendor/kaldi') if (self.root / 'vendor/kaldi').exists() else 0),
+            'disk_bytes': _dir_size_bytes(native_bin) + (_dir_size_bytes(self.root / 'vendor/kaldi') if (self.root / 'vendor/kaldi').exists() else 0),
             'path': str(native_bin),
             'external': external,
             'removable': native_bin.exists() or (self.root / 'vendor/kaldi').exists(),
+            'storage_label': 'Shared toolchain' if external else 'Local',
+            'removable_note': removable_note,
             'details': details,
             'requirements': missing_tools,
         }
@@ -341,6 +351,8 @@ class ModelManager:
             for rel in ('tokenizer.json', 'sentencepiece.bpe.model', 'tokenizer_config.json'):
                 if nonempty(model_dir / rel):
                     checked += 1
+                else:
+                    missing.append(rel)
         elif component_id == 'kaldi_model':
             model_dir = kaldi_engine.resolve_model_dir()
             mfcc_conf = model_dir.parents[2] / 'conf/mfcc_hires.conf' if len(model_dir.parents) >= 3 else Path('/nonexistent')
@@ -392,6 +404,8 @@ class ModelManager:
         with self.lock:
             if self.stopped:
                 raise RuntimeError('Server is shutting down')
+            if component_id in self.removing:
+                raise RuntimeError('Wait for component removal to finish')
             current = self.tasks.get(component_id)
             if current and current.get('state') in ('downloading', 'building', 'extracting'):
                 return dict(current)
@@ -434,33 +448,40 @@ class ModelManager:
             current = self.tasks.get(component_id)
             if current and current.get('state') in ('downloading', 'building', 'extracting'):
                 raise RuntimeError('Wait for or cancel the active installation first')
-        if info['external'] and component_id != 'kaldi_engine':
-            raise RuntimeError('Cannot delete external model directory outside this repository')
-        if self.before_remove:
-            self.before_remove(component_id)
-        if component_id == 'kokoro':
-            target = kokoro_tts.MODEL_DIR
-            if _is_within(target, self.root) and target.exists():
-                shutil.rmtree(target)
-        elif component_id == 'nllb':
-            target = translation.MODEL_DIR
-            if _is_within(target, self.root) and target.exists():
-                shutil.rmtree(target)
-        elif component_id == 'kaldi_model':
-            target = self.root / 'models/kaldi'
-            if _is_within(target, self.root) and target.exists():
-                shutil.rmtree(target)
-        elif component_id == 'kaldi_engine':
-            for path in (self.root / 'build/kaldi-native', self.root / 'vendor/kaldi'):
-                if _is_within(path, self.root) and path.exists():
-                    if path.is_dir():
-                        shutil.rmtree(path)
-                    else:
-                        path.unlink()
-        self._update_task(component_id, state='idle', progress=0, stage='Removed', error=None, downloaded_bytes=0)
-        if self.on_change:
-            self.on_change(component_id)
-        return self.get_component(component_id)
+            if component_id in self.removing:
+                raise RuntimeError('Removal is already in progress')
+            if info['external'] and component_id != 'kaldi_engine':
+                raise RuntimeError('Cannot delete external model directory outside this repository')
+            self.removing.add(component_id)
+        try:
+            if self.before_remove:
+                self.before_remove(component_id)
+            if component_id == 'kokoro':
+                target = kokoro_tts.MODEL_DIR
+                if _is_within(target, self.root) and target.exists():
+                    shutil.rmtree(target)
+            elif component_id == 'nllb':
+                target = translation.MODEL_DIR
+                if _is_within(target, self.root) and target.exists():
+                    shutil.rmtree(target)
+            elif component_id == 'kaldi_model':
+                target = self.root / 'models/kaldi'
+                if _is_within(target, self.root) and target.exists():
+                    shutil.rmtree(target)
+            elif component_id == 'kaldi_engine':
+                for path in (self.root / 'build/kaldi-native', self.root / 'vendor/kaldi'):
+                    if _is_within(path, self.root) and path.exists():
+                        if path.is_dir():
+                            shutil.rmtree(path)
+                        else:
+                            path.unlink()
+            self._update_task(component_id, state='idle', progress=0, stage='Removed', error=None, downloaded_bytes=0)
+            if self.on_change:
+                self.on_change(component_id)
+            return self.get_component(component_id)
+        finally:
+            with self.lock:
+                self.removing.discard(component_id)
 
     def _run_install(self, component_id: str, cancel: threading.Event):
         try:
@@ -636,7 +657,7 @@ class ModelManager:
             report(progress=98, stage='Verifying extracted Kaldi model files…')
 
     def _run_cmd(self, cmd, *, cwd=None, cancel: threading.Event, component_id: str, stage: str):
-        self._publish(f'$ {" ".join(map(str, cmd))}', component_id=component_id)
+        self._publish(f'$ {" ".join(map(str, cmd))}', component_id=component_id, kind='log')
         proc = subprocess.Popen(
             list(map(str, cmd)),
             cwd=str(cwd) if cwd else None,
@@ -653,7 +674,14 @@ class ModelManager:
                         os.killpg(proc.pid, signal.SIGTERM)
                     except ProcessLookupError:
                         pass
-                    proc.wait(timeout=5)
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        try:
+                            os.killpg(proc.pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                        proc.wait(timeout=3)
                     raise InstallCancelled('Build cancelled')
                 line = proc.stdout.readline()
                 if line:
@@ -662,7 +690,7 @@ class ModelManager:
                         lines.append(text)
                         if len(lines) > 40:
                             lines.pop(0)
-                        self._publish(text, component_id=component_id)
+                        self._publish(text, component_id=component_id, kind='log')
                 elif proc.poll() is not None:
                     break
             if proc.returncode != 0:

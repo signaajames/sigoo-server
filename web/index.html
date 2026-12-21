@@ -3,222 +3,306 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#050506">
   <meta name="application-name" content="Sigoo Speech Server">
   <title>Sigoo Server</title>
-  <link rel="stylesheet" href="/web/styles.css?v=13">
-  <script defer src="/web/effects.js?v=13"></script>
-  <script defer src="/web/logs.js?v=13"></script>
-  <script defer src="/web/app.js?v=13"></script>
+  <script>
+    try {
+      const p = JSON.parse(localStorage.getItem('sigoo-server-ui-v2') || '{}');
+      const theme = ['dark', 'charcoal', 'light'].includes(p.theme) ? p.theme : 'dark';
+      const accent = ['neutral', 'ocean', 'forest', 'sand'].includes(p.accent) ? p.accent : 'neutral';
+      const grid = ['static', 'drift', 'off'].includes(p.grid) ? p.grid : 'static';
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.dataset.accent = accent;
+      document.documentElement.dataset.grid = grid;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      const bgMap = {
+        dark: { neutral: '#070707', ocean: '#05090d', forest: '#050907', sand: '#0a0805' },
+        charcoal: { neutral: '#111111', ocean: '#0c1319', forest: '#0c1410', sand: '#14110b' },
+        light: { neutral: '#f6f6f6', ocean: '#f1f5f9', forest: '#f1f6f3', sand: '#f7f4ed' },
+      };
+      if (meta) meta.content = bgMap[theme][accent];
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="/web/styles.css?v=25">
+  <script defer src="/web/select.js?v=25"></script>
+  <script defer src="/web/effects.js?v=25"></script>
+  <script defer src="/web/logs.js?v=25"></script>
+  <script defer src="/web/app.js?v=25"></script>
 </head>
 <body>
+  <a href="#main" class="skip-link">Skip to content</a>
+
   <div class="dot-backdrop" aria-hidden="true">
     <canvas id="dot-canvas" class="dot-canvas"></canvas>
   </div>
 
-  <!-- Minimal Floating Navigation -->
+  <!-- Sticky Architectural Navbar (underline indicator, zero pills, zero dots) -->
   <header class="topbar">
     <div class="topbar-left">
       <a class="brand" href="/" data-route="overview">
         <span class="brand-tones" aria-hidden="true">
           <svg viewBox="0 0 28 14" fill="none">
-            <line x1="1" y1="7" x2="6" y2="7" stroke="#7cc4fa" stroke-width="2.4" stroke-linecap="round"/>
-            <line x1="9" y1="10" x2="14" y2="4" stroke="#8bd5a6" stroke-width="2.4" stroke-linecap="round"/>
-            <path d="M16.5 5.5L19.5 10L22.5 5.5" stroke="#edc779" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-            <line x1="25" y1="4" x2="27" y2="10" stroke="#e88990" stroke-width="2.4" stroke-linecap="round"/>
+            <line x1="1" y1="7" x2="6" y2="7" stroke="var(--tone-1)" stroke-width="2.2" stroke-linecap="round"/>
+            <line x1="9" y1="10" x2="14" y2="4" stroke="var(--tone-2)" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M16.5 5.5L19.5 10L22.5 5.5" stroke="var(--tone-3)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="25" y1="4" x2="27" y2="10" stroke="var(--tone-4)" stroke-width="2.2" stroke-linecap="round"/>
           </svg>
         </span>
         <span>Sigoo</span>
-        <span id="server-dot" class="brand-dot" title="Server status"></span>
       </a>
     </div>
 
-    <nav class="nav-pill" aria-label="Workspace navigation">
-      <button type="button" class="nav-tab" data-route="overview">Overview</button>
-      <button type="button" class="nav-tab" data-route="models">Models</button>
-      <button type="button" class="nav-tab" data-route="speech">Speech</button>
-      <button type="button" class="nav-tab" data-route="kaldi">Pronunciation</button>
-      <button type="button" class="nav-tab" data-route="translation">Translate</button>
+    <nav id="primary-nav" class="nav-strip" aria-label="Workspace navigation">
+      <a href="/" class="nav-tab" data-route="overview" title="Overview (1)">Overview</a>
+      <a href="/models" class="nav-tab" data-route="models" title="Models (2)">Models</a>
+      <a href="/kokoro" class="nav-tab" data-route="speech" title="Speech (3)">Speech</a>
+      <a href="/kaldi" class="nav-tab" data-route="kaldi" title="Pronunciation (4)">Pronunciation</a>
+      <a href="/translation" class="nav-tab" data-route="translation" title="Translate (5)">Translate</a>
+      <span id="nav-indicator" class="nav-indicator" aria-hidden="true"></span>
     </nav>
 
     <div class="topbar-right">
-      <button type="button" id="theme-trigger" class="nav-link" aria-label="Appearance settings" aria-expanded="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-        <span>Theme</span>
+      <button type="button" id="logs-fab" class="nav-link" aria-label="Logs" aria-controls="logs-dock" aria-expanded="false" title="Logs (`)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        <span>Logs</span>
       </button>
-      <a class="nav-link" href="/docs" target="_blank" rel="noopener">API ↗</a>
+      <div class="theme-anchor">
+        <button type="button" id="theme-trigger" class="nav-link" aria-label="Theme" title="Theme" aria-haspopup="dialog" aria-controls="theme-popover" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2"/></svg>
+          <span>Theme</span>
+        </button>
+
+        <!-- Theme Popover anchored directly to trigger -->
+        <div id="theme-popover" class="popover" role="dialog" aria-label="Theme settings" hidden>
+          <div class="popover-group">
+            <span class="popover-label">Surface</span>
+            <div class="swatch-row">
+              <button type="button" class="swatch-btn" data-set-theme="dark" aria-pressed="false"><span class="swatch-bar swatch-black"></span>Black</button>
+              <button type="button" class="swatch-btn" data-set-theme="charcoal" aria-pressed="false"><span class="swatch-bar swatch-slate"></span>Slate</button>
+              <button type="button" class="swatch-btn" data-set-theme="light" aria-pressed="false"><span class="swatch-bar swatch-light"></span>Light</button>
+            </div>
+          </div>
+          <div class="popover-group">
+            <span class="popover-label">Accent</span>
+            <div class="swatch-row swatch-row-2">
+              <button type="button" class="swatch-btn" data-set-accent="neutral" aria-pressed="false"><span class="swatch-bar swatch-mono"></span>Mono</button>
+              <button type="button" class="swatch-btn" data-set-accent="ocean" aria-pressed="false"><span class="swatch-bar swatch-ocean"></span>Ocean</button>
+              <button type="button" class="swatch-btn" data-set-accent="forest" aria-pressed="false"><span class="swatch-bar swatch-forest"></span>Forest</button>
+              <button type="button" class="swatch-btn" data-set-accent="sand" aria-pressed="false"><span class="swatch-bar swatch-sand"></span>Sand</button>
+            </div>
+          </div>
+          <div class="popover-group">
+            <span class="popover-label">Backdrop</span>
+            <div class="swatch-row">
+              <button type="button" class="swatch-btn" data-set-grid="static" aria-pressed="false">Still</button>
+              <button type="button" class="swatch-btn" data-set-grid="drift" aria-pressed="false">Drift</button>
+              <button type="button" class="swatch-btn" data-set-grid="off" aria-pressed="false">Plain</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <a class="nav-link" href="/docs" target="_blank" rel="noopener">API ↗<span class="sr-only"> (opens in new tab)</span></a>
     </div>
   </header>
 
-  <!-- Appearance Popover -->
-  <div id="theme-popover" class="popover" hidden>
-    <div>
-      <span class="popover-label">Surface</span>
-      <div class="swatch-row">
-        <button type="button" class="swatch-btn" data-set-theme="dark">Neutral</button>
-        <button type="button" class="swatch-btn" data-set-theme="charcoal">Charcoal</button>
-        <button type="button" class="swatch-btn" data-set-theme="light">Light</button>
-      </div>
-    </div>
-    <div>
-      <span class="popover-label">Accent</span>
-      <div class="swatch-row">
-        <button type="button" class="swatch-btn" data-set-accent="neutral"><span class="swatch-dot" style="background:#ffffff"></span>Mono</button>
-        <button type="button" class="swatch-btn" data-set-accent="ocean"><span class="swatch-dot" style="background:#7cc4fa"></span>Ocean</button>
-        <button type="button" class="swatch-btn" data-set-accent="forest"><span class="swatch-dot" style="background:#8bd5a6"></span>Forest</button>
-        <button type="button" class="swatch-btn" data-set-accent="sand"><span class="swatch-dot" style="background:#edc779"></span>Sand</button>
-      </div>
-    </div>
-    <div>
-      <span class="popover-label">Background dots</span>
-      <div class="swatch-row">
-        <button type="button" class="swatch-btn" data-set-grid="static">Still</button>
-        <button type="button" class="swatch-btn" data-set-grid="drift">Drift</button>
-        <button type="button" class="swatch-btn" data-set-grid="off">Off</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Spacious Main Canvas -->
-  <main class="shell">
+  <!-- Main Workspace -->
+  <main id="main" class="shell">
     <div id="offline-banner" class="banner danger" role="alert" hidden>
       <span>Cannot reach Sigoo Server.</span>
       <button type="button" class="btn btn-sm" id="retry-connection">Retry</button>
     </div>
 
     <!-- ================================================================ -->
-    <!-- OVERVIEW — Calm, Open, Ultra-Minimal                             -->
+    <!-- OVERVIEW                                                         -->
     <!-- ================================================================ -->
     <section id="view-overview" class="view" aria-labelledby="ov-title">
       <div class="overview-hero">
-        <canvas id="ov-ripple" class="dot-ripple-canvas" aria-hidden="true"></canvas>
-
-        <h1 id="ov-title" class="overview-title">Sigoo Server</h1>
-        <p id="ov-copy" class="overview-sub">
-          Local speech, pronunciation, and translation for Sigoo.
-        </p>
+        <h1 id="ov-title" class="overview-title" tabindex="-1">Sigoo Server</h1>
+        <p id="ov-copy" class="overview-sub">Local speech, pronunciation, and translation for Sigoo.</p>
 
         <div class="connect-bar">
-          <span id="ov-active-url" class="connect-url">http://localhost:1111</span>
+          <div class="connect-url-wrap">
+            <span id="ov-active-url" class="connect-url">
+              <span class="skeleton skeleton-line" aria-hidden="true" style="width:220px;height:17px"></span>
+            </span>
+          </div>
           <div class="connect-bar-right">
-            <div class="segment" id="ov-addr-toggle" role="radiogroup" aria-label="Address scope">
-              <button type="button" class="segment-btn active" data-addr="lan">Network</button>
-              <button type="button" class="segment-btn" data-addr="local">Local</button>
+            <div class="segment" id="ov-addr-toggle" role="radiogroup" aria-label="Server address">
+              <button type="button" class="segment-btn active" role="radio" aria-checked="true" data-addr="lan">Network</button>
+              <button type="button" class="segment-btn" role="radio" aria-checked="false" data-addr="local">Local</button>
             </div>
-            <button type="button" id="ov-copy-btn" class="btn btn-primary btn-sm">Copy</button>
+            <button type="button" id="ov-copy-btn" class="btn btn-primary btn-sm" disabled>Copy</button>
           </div>
         </div>
 
         <div class="connect-meta">
-          <span>Paste into <strong>Sigoo → Settings → Speech</strong></span>
-          <button type="button" id="ov-check-btn" class="text-link">Check health</button>
-          <span id="ov-check-summary" class="state-text" hidden></span>
+          <div class="connect-meta-left">
+            <span>Use in <strong>Sigoo → Settings → Speech</strong></span>
+            <span id="ov-addr-note" class="state-text warn" hidden></span>
+          </div>
+          <div class="connect-meta-right">
+            <span id="ov-check-summary" class="state-text" role="status" aria-live="polite" hidden></span>
+            <button type="button" id="ov-check-btn" class="text-link" aria-expanded="false" aria-controls="ov-health-list">Check health</button>
+          </div>
         </div>
+
+        <div id="ov-health-list" class="health-list" hidden></div>
       </div>
 
-      <!-- 3 Clean Engine Rows -->
-      <section class="section">
-        <div class="engine-list">
-          <div class="engine-row" data-route="speech" role="button" tabindex="0">
-            <div>
-              <div class="engine-row-name">Kokoro</div>
-              <div class="engine-row-sub">Chinese and English speech · 103 voices</div>
-            </div>
-            <span id="ov-kokoro-state" class="state-text">—</span>
-            <span class="engine-row-arrow">→</span>
+      <section class="ov-list" aria-label="Engines">
+        <a href="/kokoro" class="ov-row" data-route="speech">
+          <div class="ov-row-main">
+            <span class="ov-row-name">Kokoro-82M</span>
+            <span id="ov-kokoro-sub" class="ov-row-sub">Chinese &amp; English speech</span>
           </div>
+          <span id="ov-kokoro-state" class="ov-row-state"><span class="skeleton skeleton-line" aria-hidden="true" style="width:68px;height:13px"></span></span>
+          <span class="ov-row-arrow" aria-hidden="true">→</span>
+        </a>
 
-          <div class="engine-row" data-route="kaldi" role="button" tabindex="0">
-            <div>
-              <div class="engine-row-name">Kaldi</div>
-              <div class="engine-row-sub">Pronunciation scoring and voice search</div>
-            </div>
-            <span id="ov-kaldi-state" class="state-text">—</span>
-            <span class="engine-row-arrow">→</span>
+        <a href="/kaldi" class="ov-row" data-route="kaldi">
+          <div class="ov-row-main">
+            <span class="ov-row-name">Kaldi</span>
+            <span id="ov-kaldi-sub" class="ov-row-sub">Pronunciation scoring &amp; voice search</span>
           </div>
+          <span id="ov-kaldi-state" class="ov-row-state"><span class="skeleton skeleton-line" aria-hidden="true" style="width:68px;height:13px"></span></span>
+          <span class="ov-row-arrow" aria-hidden="true">→</span>
+        </a>
 
-          <div class="engine-row" data-route="translation" role="button" tabindex="0">
-            <div>
-              <div class="engine-row-name">NLLB-200</div>
-              <div class="engine-row-sub">Offline translation · 202 languages</div>
-            </div>
-            <span id="ov-trans-state" class="state-text">—</span>
-            <span class="engine-row-arrow">→</span>
+        <a href="/translation" class="ov-row" data-route="translation">
+          <div class="ov-row-main">
+            <span class="ov-row-name">NLLB-200</span>
+            <span id="ov-trans-sub" class="ov-row-sub">Offline translation</span>
           </div>
-        </div>
+          <span id="ov-trans-state" class="ov-row-state"><span class="skeleton skeleton-line" aria-hidden="true" style="width:68px;height:13px"></span></span>
+          <span class="ov-row-arrow" aria-hidden="true">→</span>
+        </a>
       </section>
 
-      <!-- Whisper-quiet single-line host summary -->
       <footer class="host-footer">
-        <span id="ov-host-line">Loading host info…</span>
-        <span id="ov-uptime">—</span>
+        <span id="ov-host-line"><span class="skeleton skeleton-line" aria-hidden="true" style="width:260px;height:13px"></span></span>
+        <span id="ov-uptime"><span class="skeleton skeleton-line" aria-hidden="true" style="width:64px;height:13px"></span></span>
       </footer>
     </section>
 
     <!-- ================================================================ -->
-    <!-- MODELS                                                           -->
+    <!-- MODELS — Single-column flat rows (zero grid, zero bloated cards) -->
     <!-- ================================================================ -->
-    <section id="view-models" class="view" aria-labelledby="models-title">
-      <div class="page-header">
-        <div>
-          <h1 id="models-title" class="page-title">Models</h1>
-          <p id="models-disk-summary" class="page-lead">Manage local models — changes take effect immediately with no restart.</p>
+    <section id="view-models" class="view" aria-label="Models">
+      <h1 class="sr-only" tabindex="-1">Models</h1>
+
+      <!-- Disk usage summary -->
+      <div class="storage-panel">
+        <div class="storage-panel-top">
+          <div class="storage-stats">
+            <div class="storage-stat">
+              <span id="models-used-label" class="storage-label">Model disk</span>
+              <strong id="models-used-bytes"><span class="skeleton skeleton-line" aria-hidden="true" style="width:68px;height:20px"></span></strong>
+            </div>
+            <div class="storage-stat">
+              <span class="storage-label">Free</span>
+              <strong id="models-free-bytes"><span class="skeleton skeleton-line" aria-hidden="true" style="width:68px;height:20px"></span></strong>
+            </div>
+            <span id="models-missing-note" class="state-text warn" hidden></span>
+          </div>
+          <div class="storage-actions">
+            <button type="button" id="verify-all-btn" class="btn btn-sm btn-ghost" disabled>Verify all</button>
+            <button type="button" id="install-core-btn" class="btn btn-primary btn-sm" hidden>Download missing</button>
+          </div>
         </div>
-        <button type="button" id="install-core-btn" class="btn btn-primary btn-lg">Download missing</button>
+
+        <div id="storage-bar-wrap" class="storage-bar-wrap">
+          <div id="storage-tooltip" class="storage-tooltip" role="tooltip" aria-hidden="true">
+            <div id="storage-tooltip-inner" class="storage-tooltip-inner"></div>
+          </div>
+          <div id="storage-bar-track" class="storage-bar-track is-loading" role="group" aria-label="Model disk usage">
+            <button type="button" id="storage-bar-kokoro" class="storage-seg seg-speech" data-seg="kokoro" hidden aria-label="Kokoro disk usage"></button>
+            <button type="button" id="storage-bar-kaldi" class="storage-seg seg-kaldi" data-seg="kaldi" hidden aria-label="Kaldi disk usage"></button>
+            <button type="button" id="storage-bar-nllb" class="storage-seg seg-trans" data-seg="nllb" hidden aria-label="NLLB-200 disk usage"></button>
+          </div>
+        </div>
+
+        <div id="storage-legend" class="storage-legend">
+          <span class="skeleton skeleton-line" aria-hidden="true" style="width:220px;height:12px"></span>
+        </div>
       </div>
 
-      <div id="models-stack" class="model-stack"></div>
+      <!-- Flat single-column component rows -->
+      <div id="models-list" class="models-list">
+        <div class="model-row skeleton-row" aria-hidden="true">
+          <div class="model-row-info"><span class="skeleton skeleton-line" style="width:150px;height:17px"></span><span class="skeleton skeleton-line" style="width:260px;height:13px"></span></div>
+          <div class="model-row-actions"><span class="skeleton skeleton-line" style="width:110px;height:14px"></span><span class="skeleton skeleton-line" style="width:120px;height:26px"></span></div>
+        </div>
+        <div class="model-row skeleton-row" aria-hidden="true">
+          <div class="model-row-info"><span class="skeleton skeleton-line" style="width:130px;height:17px"></span><span class="skeleton skeleton-line" style="width:240px;height:13px"></span></div>
+          <div class="model-row-actions"><span class="skeleton skeleton-line" style="width:110px;height:14px"></span><span class="skeleton skeleton-line" style="width:120px;height:26px"></span></div>
+        </div>
+        <div class="model-row skeleton-row" aria-hidden="true">
+          <div class="model-row-info"><span class="skeleton skeleton-line" style="width:190px;height:17px"></span><span class="skeleton skeleton-line" style="width:270px;height:13px"></span></div>
+          <div class="model-row-actions"><span class="skeleton skeleton-line" style="width:110px;height:14px"></span><span class="skeleton skeleton-line" style="width:120px;height:26px"></span></div>
+        </div>
+        <div class="model-row skeleton-row" aria-hidden="true">
+          <div class="model-row-info"><span class="skeleton skeleton-line" style="width:150px;height:17px"></span><span class="skeleton skeleton-line" style="width:230px;height:13px"></span></div>
+          <div class="model-row-actions"><span class="skeleton skeleton-line" style="width:110px;height:14px"></span><span class="skeleton skeleton-line" style="width:120px;height:26px"></span></div>
+        </div>
+      </div>
 
-      <section class="section">
+      <!-- Flat Auto-unload list with joined rectangular segments -->
+      <section class="section-compact">
         <div class="section-head">
           <h2 class="section-title">Auto-unload</h2>
-          <span class="section-meta">Unload inactive models to free GPU and CPU memory</span>
+          <span class="section-meta">Release memory after inactivity</span>
         </div>
-        <div id="idle-list" class="idle-list"></div>
+        <div id="idle-list" class="idle-list">
+          <div class="idle-row" aria-hidden="true"><span class="skeleton skeleton-line" style="width:120px;height:15px"></span><span class="skeleton skeleton-line" style="width:228px;height:32px"></span></div>
+          <div class="idle-row" aria-hidden="true"><span class="skeleton skeleton-line" style="width:110px;height:15px"></span><span class="skeleton skeleton-line" style="width:228px;height:32px"></span></div>
+          <div class="idle-row" aria-hidden="true"><span class="skeleton skeleton-line" style="width:120px;height:15px"></span><span class="skeleton skeleton-line" style="width:228px;height:32px"></span></div>
+        </div>
       </section>
     </section>
+
+    <!-- Floating component info & remove-confirm popovers -->
+    <div id="model-info-popover" class="info-popover" role="dialog" aria-label="Component details" hidden></div>
+    <div id="remove-confirm-popover" class="confirm-popover" role="dialog" aria-label="Confirm removal" hidden></div>
 
     <!-- ================================================================ -->
     <!-- SPEECH                                                           -->
     <!-- ================================================================ -->
-    <section id="view-speech" class="view" aria-labelledby="speech-title">
-      <div class="page-header">
-        <div>
-          <h1 id="speech-title" class="page-title">Speech</h1>
-          <p class="page-lead">Chinese and English speech synthesis with Kokoro.</p>
-        </div>
-      </div>
+    <section id="view-speech" class="view" aria-label="Speech">
+      <h1 class="sr-only" tabindex="-1">Speech</h1>
 
       <div id="sp-missing-banner" class="banner warn" hidden>
-        <span>Kokoro-82M isn’t downloaded yet (~385 MB).</span>
+        <span id="sp-missing-text">Kokoro-82M isn’t downloaded yet.</span>
         <button type="button" class="btn btn-sm btn-primary" data-quick-install="kokoro">Download</button>
       </div>
       <div id="sp-error" class="banner danger" role="alert" hidden></div>
 
       <div class="worker-strip">
-        <div class="worker-strip-left">
-          <span id="sp-state-text" class="state-text">Standby</span>
-          <span>Memory <strong id="sp-vram">0 MB</strong></span>
-          <span>Auto-unload <strong id="sp-idle">—</strong></span>
+        <div id="sp-mem-info" class="worker-strip-left">
+          <span class="skeleton skeleton-line" aria-hidden="true" style="width:160px;height:13px"></span>
         </div>
         <div class="worker-strip-actions">
-          <button type="button" id="sp-load" class="btn btn-sm btn-ghost">Load</button>
-          <button type="button" id="sp-unload" class="btn btn-sm btn-ghost">Unload</button>
+          <button type="button" id="sp-load" class="btn btn-sm btn-ghost" hidden disabled>Load</button>
+          <button type="button" id="sp-unload" class="btn btn-sm btn-ghost" hidden disabled>Unload</button>
         </div>
       </div>
 
-      <form id="sp-form" class="studio-stage">
+      <form id="sp-form" class="studio-stage" novalidate>
+        <div id="sp-progress" class="stage-progress" aria-hidden="true"></div>
+
         <div class="stage-bar stage-bar-split">
           <div class="stage-field">
             <label for="sp-voice" class="section-meta">Voice</label>
-            <select id="sp-voice" class="select voice-select" aria-label="Voice"><option value="zf_001">zf_001 (Default)</option></select>
+            <select id="sp-voice" class="select voice-select" disabled>
+              <option value="">Loading voices…</option>
+            </select>
           </div>
           <div class="stage-field">
             <span class="section-meta">Format</span>
             <div class="segment" id="sp-format-seg" role="radiogroup" aria-label="Audio format">
-              <button type="button" class="segment-btn active" data-format="mp3">MP3</button>
-              <button type="button" class="segment-btn" data-format="flac">FLAC</button>
-              <button type="button" class="segment-btn" data-format="wav">WAV</button>
+              <button type="button" class="segment-btn active" role="radio" aria-checked="true" data-format="mp3">MP3</button>
+              <button type="button" class="segment-btn" role="radio" aria-checked="false" data-format="flac">FLAC</button>
+              <button type="button" class="segment-btn" role="radio" aria-checked="false" data-format="wav">WAV</button>
             </div>
           </div>
         </div>
@@ -226,27 +310,39 @@
         <div class="stage-pane">
           <div class="stage-pane-head">
             <label for="sp-text" class="section-meta">Text</label>
-            <span id="sp-chars" class="section-meta">0 / 500</span>
+            <div class="pane-head-right">
+              <button type="button" id="sp-clear" class="text-link" hidden>Clear</button>
+              <span id="sp-kbd-hint" class="kbd-hint">Ctrl+Enter</span>
+              <span id="sp-chars" class="section-meta">0 / 500</span>
+            </div>
           </div>
-          <textarea id="sp-text" class="stage-textarea" maxlength="500" spellcheck="false" required placeholder="Enter Chinese or English text to speak…"></textarea>
+          <textarea id="sp-text" class="stage-textarea" maxlength="500" spellcheck="true" required placeholder="Type Chinese or English text to speak…"></textarea>
         </div>
 
         <div class="stage-foot">
           <div class="stage-foot-left">
             <div class="speed-control">
-              <span class="section-meta">Speed</span>
-              <input id="sp-speed" type="range" min="0.5" max="2.0" step="0.05" value="1" aria-label="Speech speed">
-              <span id="sp-speed-val" class="speed-val">1.0×</span>
+              <label for="sp-speed" class="section-meta">Speed</label>
+              <div class="speed-track-wrap">
+                <span class="speed-detent" aria-hidden="true"></span>
+                <input id="sp-speed" type="range" min="0.5" max="2.0" step="0.05" value="1" aria-valuetext="1.00×">
+              </div>
+              <button type="button" id="sp-speed-val" class="speed-val" title="Reset speed to 1.00×">1.00×</button>
             </div>
           </div>
-          <button id="sp-generate" type="submit" class="btn btn-primary btn-lg">Generate</button>
+          <button id="sp-generate" type="submit" class="btn btn-primary btn-lg" disabled>Generate</button>
         </div>
       </form>
 
       <div id="sp-stage" class="studio-stage waveform-stage" hidden>
-        <canvas id="sp-ripple" class="dot-ripple-canvas" aria-hidden="true"></canvas>
         <div class="stage-wave">
-          <canvas id="sp-waveform" class="waveform-canvas" height="108" aria-label="Generated speech waveform"></canvas>
+          <div id="sp-wave-skeleton" class="wave-skeleton" hidden aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <canvas id="sp-waveform" class="waveform-canvas" height="104" aria-label="Generated speech waveform"></canvas>
           <audio id="sp-audio" hidden></audio>
         </div>
         <div class="stage-foot">
@@ -255,269 +351,341 @@
             <span id="sp-time" class="transport-time">0:00 / 0:00</span>
           </div>
           <div class="stage-foot-right">
-            <span id="sp-meta" class="section-meta">Click waveform to seek</span>
+            <span id="sp-meta" class="section-meta" role="status" aria-live="polite">Click or use arrows to seek</span>
             <a id="sp-download" class="btn btn-sm btn-ghost" download="speech.mp3" hidden>Download</a>
           </div>
         </div>
       </div>
 
       <details class="calm-details">
-        <summary>Recent speech (<span id="sp-history-count">0</span>)</summary>
-        <ol id="sp-history-list" class="ledger-list" style="margin-top:14px"></ol>
+        <summary><span>Recent speech (<span id="sp-history-count">—</span>)</span></summary>
+        <ol id="sp-history-list" class="ledger-list">
+          <li class="ledger-row" aria-hidden="true"><span class="skeleton skeleton-line" style="width:60%;height:14px"></span><span class="skeleton skeleton-line" style="width:48px;height:14px"></span></li>
+        </ol>
       </details>
       <details id="sp-errors-box" class="calm-details" hidden>
-        <summary>Errors (<span id="sp-errors-count">0</span>)</summary>
-        <ol id="sp-errors-list" class="ledger-list" style="margin-top:12px"></ol>
+        <summary><span>Errors (<span id="sp-errors-count">0</span>)</span></summary>
+        <ol id="sp-errors-list" class="ledger-list"></ol>
       </details>
     </section>
 
     <!-- ================================================================ -->
     <!-- PRONUNCIATION                                                    -->
     <!-- ================================================================ -->
-    <section id="view-kaldi" class="view" aria-labelledby="kaldi-title">
-      <div class="page-header">
-        <div>
-          <h1 id="kaldi-title" class="page-title">Pronunciation</h1>
-          <p class="page-lead">Practice Mandarin tones and local voice search with Kaldi.</p>
-        </div>
-        <div class="segment" id="ka-mode-seg" role="tablist" aria-label="Pronunciation mode">
-          <button type="button" class="segment-btn active" data-kamode="practice">Practice</button>
-          <button type="button" class="segment-btn" data-kamode="transcribe">Voice Search</button>
-          <button type="button" class="segment-btn" data-kamode="custom">Custom</button>
-        </div>
-      </div>
+    <section id="view-kaldi" class="view" aria-label="Pronunciation">
+      <h1 class="sr-only" tabindex="-1">Pronunciation</h1>
 
       <div id="ka-missing-banner" class="banner warn" hidden>
-        <span>Kaldi model or CPU engine isn’t ready yet.</span>
-        <button type="button" class="btn btn-sm btn-primary" data-route="models">Open Models</button>
+        <span id="ka-missing-text">Kaldi model or CPU worker isn’t installed yet.</span>
+        <button type="button" id="ka-missing-btn" class="btn btn-sm btn-primary" data-route="models">Open Models</button>
       </div>
 
       <div class="worker-strip">
         <div class="worker-strip-left">
-          <span id="ka-worker-state" class="state-text">Standby</span>
-          <span>Memory <strong id="ka-ram">0 MB</strong></span>
-          <span>Auto-unload <strong id="ka-idle">—</strong></span>
+          <div class="segment" id="ka-mode-seg" role="tablist" aria-label="Pronunciation mode">
+            <button type="button" id="ka-tab-practice" class="segment-btn active" role="tab" aria-selected="true" aria-controls="ka-practice-head" data-kamode="practice">Practice</button>
+            <button type="button" id="ka-tab-transcribe" class="segment-btn" role="tab" aria-selected="false" aria-controls="ka-transcribe-head" tabindex="-1" data-kamode="transcribe">Voice Search</button>
+            <button type="button" id="ka-tab-custom" class="segment-btn" role="tab" aria-selected="false" aria-controls="ka-custom-head" tabindex="-1" data-kamode="custom">Custom</button>
+          </div>
         </div>
         <div class="worker-strip-actions">
-          <button type="button" id="ka-unload" class="btn btn-sm btn-ghost">Unload</button>
+          <span id="ka-mem-info" class="strip-meta"><span class="skeleton skeleton-line" aria-hidden="true" style="width:140px;height:13px"></span></span>
+          <button type="button" id="ka-unload" class="btn btn-sm btn-ghost" hidden disabled>Unload</button>
         </div>
       </div>
 
       <section id="ka-studio-card" class="studio-stage">
-        <canvas id="ka-ripple" class="dot-ripple-canvas" aria-hidden="true"></canvas>
+        <div id="ka-progress" class="stage-progress" aria-hidden="true"></div>
 
         <div id="ka-practice-bar" class="stage-bar stage-bar-split">
-          <div id="ka-phrase-bar" class="segment" role="tablist" aria-label="Practice phrases"></div>
+          <div id="ka-phrase-bar" class="segment segment-scroll" role="radiogroup" aria-label="Practice phrases">
+            <span class="skeleton skeleton-line" aria-hidden="true" style="width:68px;height:26px;margin:2px"></span>
+            <span class="skeleton skeleton-line" aria-hidden="true" style="width:48px;height:26px;margin:2px"></span>
+            <span class="skeleton skeleton-line" aria-hidden="true" style="width:48px;height:26px;margin:2px"></span>
+          </div>
           <div class="stage-bar-actions">
-            <button type="button" id="ka-listen" class="btn btn-sm btn-ghost">Listen</button>
+            <button type="button" id="ka-listen" class="btn btn-sm btn-ghost" disabled>Listen</button>
             <audio id="ka-ref-audio" preload="none" hidden></audio>
           </div>
         </div>
 
         <div id="ka-transcribe-bar" class="stage-bar stage-bar-split" hidden>
           <span class="section-meta">Mandarin speech recognition</span>
-          <span class="section-meta">Kaldi voice search</span>
+          <span class="section-meta">Local voice search</span>
         </div>
 
         <div id="ka-custom-bar" class="stage-bar stage-bar-split" hidden>
-          <span class="section-meta">Custom alignment</span>
-          <span class="section-meta">Kaldi phoneme sequence</span>
+          <span class="section-meta">Align audio to a custom phoneme sequence</span>
+          <span class="section-meta">Space-separated symbols</span>
         </div>
 
-        <div id="ka-practice-head" class="phrase-body">
-          <div id="ka-hanzi" class="phrase-hanzi" lang="zh-CN">我不知道</div>
-          <div id="ka-pinyin" class="phrase-pinyin">wǒ bù zhī dào</div>
-          <div id="ka-english" class="phrase-en">I don’t know</div>
-          <div id="ka-note" class="phrase-tip"></div>
-        </div>
-
-        <div id="ka-transcribe-head" class="phrase-body" hidden>
-          <div class="phrase-mode-title">Speak in Mandarin</div>
-          <p class="phrase-en">Tests the same local Kaldi recognizer used by Sigoo voice search.</p>
-        </div>
-
-        <div id="ka-custom-head" class="custom-body" hidden>
-          <div>
-            <label for="ka-custom-text" class="section-meta" style="display:block;margin-bottom:8px">Expected phrase</label>
-            <input id="ka-custom-text" class="input" spellcheck="false" value="你好">
+        <!-- Practice center display -->
+        <div id="ka-practice-head" class="phrase-body" role="tabpanel" aria-labelledby="ka-tab-practice">
+          <div id="ka-hanzi" class="phrase-hanzi" lang="zh-CN">
+            <span class="skeleton skeleton-line" aria-hidden="true" style="width:170px;height:46px"></span>
           </div>
-          <div>
-            <label for="ka-custom-phones" class="section-meta" style="display:block;margin-bottom:8px">Kaldi phonemes</label>
-            <input id="ka-custom-phones" class="input mono" spellcheck="false" value="n i_2 h ao_3">
+          <div id="ka-pinyin" class="phrase-pinyin" lang="zh-Latn-pinyin">
+            <span class="skeleton skeleton-line" aria-hidden="true" style="width:128px;height:18px"></span>
+          </div>
+          <div id="ka-english" class="phrase-en">
+            <span class="skeleton skeleton-line" aria-hidden="true" style="width:96px;height:14px"></span>
+          </div>
+          <div id="ka-note" class="phrase-tip" aria-live="polite"></div>
+        </div>
+
+        <!-- Voice Search center display (same layout as Practice) -->
+        <div id="ka-transcribe-head" class="phrase-body" role="tabpanel" aria-labelledby="ka-tab-transcribe" hidden>
+          <div id="ka-tx-idle">
+            <div class="phrase-mode-title">Speak in Mandarin</div>
+            <p class="phrase-en">Recognized text and pinyin appear here.</p>
+          </div>
+          <div id="ka-tx-loading" class="tx-loading" hidden aria-hidden="true">
+            <span class="skeleton skeleton-line" style="width:170px;height:44px"></span>
+            <span class="skeleton skeleton-line" style="width:128px;height:18px"></span>
+          </div>
+          <div id="ka-tx-result" class="tx-result" aria-live="polite" hidden>
+            <div id="ka-transcript-big" class="phrase-hanzi" lang="zh-CN"></div>
+            <div id="ka-transcript-pinyin" class="phrase-pinyin" lang="zh-Latn-pinyin"></div>
+            <div class="tx-inline-actions">
+              <button type="button" id="ka-copy-tx" class="btn btn-sm btn-ghost">Copy</button>
+              <button type="button" id="ka-send-tts" class="btn btn-sm btn-ghost">Speak →</button>
+              <button type="button" id="ka-send-trans" class="btn btn-sm btn-ghost">Translate →</button>
+              <button type="button" id="ka-tx-clear" class="btn btn-sm btn-ghost">Reset</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Custom mode inputs -->
+        <div id="ka-custom-head" class="custom-body" role="tabpanel" aria-labelledby="ka-tab-custom" hidden>
+          <div class="custom-field">
+            <label for="ka-custom-text" class="section-meta">Expected phrase</label>
+            <input id="ka-custom-text" class="input" lang="zh-CN" spellcheck="false" value="你好">
+          </div>
+          <div class="custom-field">
+            <label for="ka-custom-phones" class="section-meta">Kaldi phonemes</label>
+            <input id="ka-custom-phones" class="input mono" spellcheck="false" value="n i_2 h ao_3" placeholder="e.g. n i_2 h ao_3">
           </div>
         </div>
 
         <div class="stage-wave stage-wave-bordered stage-wave-prompt">
-          <canvas id="ka-waveform" class="waveform-canvas waveform-compact" height="80" aria-label="Microphone waveform"></canvas>
-          <span id="ka-msg" class="wave-hint" role="status">Press Space to record, or drop an audio file</span>
+          <div id="ka-wave-skeleton" class="wave-skeleton wave-skeleton-compact" hidden aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <canvas id="ka-waveform" class="waveform-canvas waveform-compact" height="80" aria-label="Recording waveform"></canvas>
+          <span id="ka-msg" class="wave-hint" role="status" aria-live="polite">Drop audio here, record, or press Space</span>
         </div>
 
         <div class="stage-foot">
           <div class="stage-foot-left">
-            <button type="button" id="ka-record" class="btn btn-primary btn-lg record-btn">
-              <span class="rec-dot" aria-hidden="true"></span>
-              <span id="ka-record-label">Record</span>
+            <button type="button" id="ka-record" class="btn btn-primary record-btn" aria-pressed="false" disabled>
+              <svg class="rec-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
+              <span>Record</span>
             </button>
-            <span id="ka-timer" class="transport-time">00:00</span>
-            <button type="button" id="ka-upload-btn" class="btn btn-sm btn-ghost">Upload</button>
+            <span id="ka-timer" class="transport-time">0:00</span>
+            <span id="ka-max-hint" class="section-meta" hidden>of 0:17</span>
+            <button type="button" id="ka-upload-btn" class="btn btn-ghost" disabled>Upload</button>
             <input id="ka-upload" type="file" accept="audio/*,.mp3,.wav,.webm,.ogg,.m4a,.mp4" hidden>
-            <button type="button" id="ka-play-take" class="btn btn-sm btn-ghost" hidden>Play take</button>
-            <button type="button" id="ka-rescore" class="btn btn-sm btn-ghost" hidden>Re-analyze</button>
+            <button type="button" id="ka-play-take" class="btn btn-ghost" hidden>Play</button>
+            <button type="button" id="ka-rescore" class="btn btn-ghost" hidden>Re-analyze</button>
             <audio id="ka-playback" hidden></audio>
           </div>
           <div class="stage-foot-right">
             <label id="ka-transcribe-opt" class="section-meta inline-check">
-              <input id="ka-include-transcript" type="checkbox" checked> Include transcript
+              <input id="ka-include-transcript" type="checkbox" checked> Also transcribe
             </label>
           </div>
         </div>
       </section>
 
-      <section class="section">
+      <!-- Feedback section (Practice / Custom only) -->
+      <section id="ka-feedback-section" class="section-compact">
         <div class="section-head">
-          <h2 id="ka-feedback-title" class="section-title">Feedback</h2>
-          <span id="ka-feedback-summary" class="section-meta">Record or upload audio to see feedback</span>
+          <h2 class="section-title">Feedback</h2>
+          <span id="ka-feedback-summary" class="section-meta" role="status" aria-live="polite">Record or upload audio to score</span>
         </div>
-
-        <div id="ka-transcript-card" class="transcript-card" hidden>
-          <div class="section-meta">Recognized</div>
-          <div id="ka-transcript-big" class="transcript-big" lang="zh-CN">—</div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap">
-            <button type="button" id="ka-copy-tx" class="btn btn-sm">Copy</button>
-            <button type="button" id="ka-send-tts" class="btn btn-sm btn-ghost">Speak →</button>
-            <button type="button" id="ka-send-trans" class="btn btn-sm btn-ghost">Translate →</button>
+        <div id="ka-inline-tx" class="inline-tx" hidden></div>
+        <div id="ka-results" class="syllable-grid">
+          <div class="syllable-card" aria-hidden="true">
+            <div class="syllable-top"><span class="skeleton skeleton-line" style="width:34px;height:34px"></span><span class="syllable-mark">—</span></div>
+            <span class="skeleton skeleton-line" style="width:44px;height:14px"></span>
+            <div class="syllable-metrics">
+              <div class="syllable-metric"><span>Sound</span><strong>—</strong></div>
+              <div class="syllable-metric"><span>Tone</span><strong>—</strong></div>
+            </div>
+          </div>
+          <div class="syllable-card" aria-hidden="true">
+            <div class="syllable-top"><span class="skeleton skeleton-line" style="width:34px;height:34px"></span><span class="syllable-mark">—</span></div>
+            <span class="skeleton skeleton-line" style="width:44px;height:14px"></span>
+            <div class="syllable-metrics">
+              <div class="syllable-metric"><span>Sound</span><strong>—</strong></div>
+              <div class="syllable-metric"><span>Tone</span><strong>—</strong></div>
+            </div>
+          </div>
+          <div class="syllable-card" aria-hidden="true">
+            <div class="syllable-top"><span class="skeleton skeleton-line" style="width:34px;height:34px"></span><span class="syllable-mark">—</span></div>
+            <span class="skeleton skeleton-line" style="width:44px;height:14px"></span>
+            <div class="syllable-metrics">
+              <div class="syllable-metric"><span>Sound</span><strong>—</strong></div>
+              <div class="syllable-metric"><span>Tone</span><strong>—</strong></div>
+            </div>
+          </div>
+          <div class="syllable-card" aria-hidden="true">
+            <div class="syllable-top"><span class="skeleton skeleton-line" style="width:34px;height:34px"></span><span class="syllable-mark">—</span></div>
+            <span class="skeleton skeleton-line" style="width:44px;height:14px"></span>
+            <div class="syllable-metrics">
+              <div class="syllable-metric"><span>Sound</span><strong>—</strong></div>
+              <div class="syllable-metric"><span>Tone</span><strong>—</strong></div>
+            </div>
           </div>
         </div>
-
-        <div id="ka-results" class="syllable-grid"></div>
-
-        <div id="ka-inspector" hidden style="margin-top:28px">
-          <details class="calm-details">
-            <summary>Technical details &amp; matrices</summary>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0">
-              <a id="ka-zip" class="btn btn-sm" download>Download ZIP</a>
-              <a id="ka-json-link" class="btn btn-sm btn-ghost" target="_blank" rel="noopener">JSON</a>
-              <button type="button" class="btn btn-sm btn-ghost" data-matrix="features">MFCC</button>
-              <button type="button" class="btn btn-sm btn-ghost" data-matrix="chain">Logits</button>
-              <button type="button" class="btn btn-sm btn-ghost" data-matrix="xent">Log-Prob</button>
-              <button type="button" id="ka-matrix-next" class="btn btn-sm btn-ghost" disabled>Next 5 →</button>
-              <button type="button" id="ka-delete-job" class="btn btn-sm btn-danger">Delete</button>
-            </div>
-            <pre id="ka-matrix-out">Select a matrix to inspect frames.</pre>
-          </details>
-        </div>
-
-        <details class="calm-details">
-          <summary>Recent recordings (<span id="ka-jobs-meta">0</span>)</summary>
-          <div id="ka-jobs-list" class="ledger-list" style="margin-top:14px"></div>
-        </details>
       </section>
+
+      <div id="ka-inspector" hidden>
+        <details class="calm-details">
+          <summary>Technical details &amp; matrices</summary>
+          <div class="inspector-actions">
+            <a id="ka-zip" class="btn btn-sm" download>Download ZIP</a>
+            <a id="ka-json-link" class="btn btn-sm btn-ghost" target="_blank" rel="noopener">JSON ↗<span class="sr-only"> (opens in new tab)</span></a>
+            <button type="button" class="btn btn-sm btn-ghost" data-matrix="features">MFCC</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-matrix="chain">Logits</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-matrix="xent">Log-Prob</button>
+            <button type="button" id="ka-matrix-prev" class="btn btn-sm btn-ghost" disabled>← Prev</button>
+            <button type="button" id="ka-matrix-next" class="btn btn-sm btn-ghost" disabled>Next →</button>
+            <button type="button" id="ka-delete-job" class="btn btn-sm btn-ghost btn-text-danger">Delete</button>
+          </div>
+          <pre id="ka-matrix-out">Select a matrix to inspect frames.</pre>
+        </details>
+      </div>
+
+      <details class="calm-details">
+        <summary><span>Recent recordings (<span id="ka-jobs-meta">—</span>)</span></summary>
+        <div id="ka-jobs-list" class="ledger-list">
+          <div class="ledger-row" aria-hidden="true"><span class="skeleton skeleton-line" style="width:48%;height:14px"></span><span class="skeleton skeleton-line" style="width:68px;height:14px"></span></div>
+        </div>
+      </details>
     </section>
 
     <!-- ================================================================ -->
     <!-- TRANSLATE                                                        -->
     <!-- ================================================================ -->
-    <section id="view-translation" class="view" aria-labelledby="trans-title">
-      <div class="page-header">
-        <div>
-          <h1 id="trans-title" class="page-title">Translate</h1>
-          <p class="page-lead">Offline translation across 202 languages with NLLB-200.</p>
-        </div>
-      </div>
+    <section id="view-translation" class="view" aria-label="Translate">
+      <h1 class="sr-only" tabindex="-1">Translate</h1>
 
       <div id="tr-missing-banner" class="banner warn" hidden>
-        <span>NLLB-200 isn’t downloaded yet (~2.4 GB).</span>
+        <span id="tr-missing-text">NLLB-200 isn’t downloaded yet.</span>
         <button type="button" class="btn btn-sm btn-primary" data-quick-install="nllb">Download</button>
       </div>
       <div id="tr-error" class="banner danger" role="alert" hidden></div>
 
       <div class="worker-strip">
-        <div class="worker-strip-left">
-          <span id="tr-state-text" class="state-text">Standby</span>
-          <span>Memory <strong id="tr-vram">0 MB</strong></span>
-          <span>Auto-unload <strong id="tr-idle">—</strong></span>
+        <div id="tr-mem-info" class="worker-strip-left">
+          <span class="skeleton skeleton-line" aria-hidden="true" style="width:160px;height:13px"></span>
         </div>
         <div class="worker-strip-actions">
-          <button type="button" id="tr-load" class="btn btn-sm btn-ghost">Load</button>
-          <button type="button" id="tr-unload" class="btn btn-sm btn-ghost">Unload</button>
+          <button type="button" id="tr-load" class="btn btn-sm btn-ghost" hidden disabled>Load</button>
+          <button type="button" id="tr-unload" class="btn btn-sm btn-ghost" hidden disabled>Unload</button>
         </div>
       </div>
 
-      <form id="tr-form" class="studio-stage">
-        <canvas id="tr-ripple" class="dot-ripple-canvas" aria-hidden="true"></canvas>
+      <form id="tr-form" class="studio-stage" novalidate>
+        <div id="tr-progress" class="stage-progress" aria-hidden="true"></div>
 
         <div class="stage-bar translate-bar">
-          <select id="tr-source" class="select" aria-label="Source language"></select>
-          <button type="button" id="tr-swap" class="btn btn-sm btn-ghost" title="Swap languages" aria-label="Swap languages">⇄</button>
-          <select id="tr-target" class="select" aria-label="Target language"></select>
+          <div class="lang-field">
+            <label for="tr-source" class="sr-only">Source language</label>
+            <select id="tr-source" class="select" disabled>
+              <option value="">Loading languages…</option>
+            </select>
+          </div>
+          <button type="button" id="tr-swap" class="btn btn-ghost swap-btn" title="Swap languages" aria-label="Swap languages" disabled>
+            <span class="swap-horiz" aria-hidden="true">⇄</span>
+            <span class="swap-vert" aria-hidden="true">↕</span>
+          </button>
+          <div class="lang-field">
+            <label for="tr-target" class="sr-only">Target language</label>
+            <select id="tr-target" class="select" disabled>
+              <option value="">Loading languages…</option>
+            </select>
+          </div>
         </div>
 
         <div class="translate-panes">
           <div class="stage-pane">
             <div class="stage-pane-head">
               <label for="tr-input" class="section-meta">Source</label>
-              <span id="tr-chars" class="section-meta">0 / 2000</span>
+              <div class="pane-head-right">
+                <button type="button" id="tr-clear" class="text-link" hidden>Clear</button>
+                <span id="tr-kbd-hint" class="kbd-hint">Ctrl+Enter</span>
+                <span id="tr-chars" class="section-meta">0 / 2000</span>
+              </div>
             </div>
-            <textarea id="tr-input" class="stage-textarea" maxlength="2000" spellcheck="false" required placeholder="Enter text to translate…"></textarea>
+            <textarea id="tr-input" class="stage-textarea" maxlength="2000" spellcheck="true" required placeholder="Type text to translate…"></textarea>
           </div>
-          <div class="stage-pane">
+          <div class="stage-pane stage-pane-output">
             <div class="stage-pane-head">
               <label for="tr-output" class="section-meta">Translation</label>
-              <div style="display:flex;gap:8px">
+              <div class="pane-head-actions">
                 <button type="button" id="tr-speak" class="btn btn-sm btn-ghost" disabled>Speak</button>
                 <button type="button" id="tr-copy" class="btn btn-sm btn-ghost" disabled>Copy</button>
               </div>
             </div>
-            <textarea id="tr-output" class="stage-textarea" spellcheck="false" readonly placeholder="Translation will appear here…"></textarea>
+            <textarea id="tr-output" class="stage-textarea" spellcheck="false" readonly placeholder="Translation appears here…"></textarea>
+            <div id="tr-output-skeleton" class="output-skeleton" hidden aria-hidden="true">
+              <span class="skeleton skeleton-line" style="width:90%;height:17px"></span>
+              <span class="skeleton skeleton-line" style="width:74%;height:17px"></span>
+              <span class="skeleton skeleton-line" style="width:52%;height:17px"></span>
+            </div>
           </div>
         </div>
 
         <div class="stage-foot">
           <div class="stage-field">
             <span class="section-meta">Quality</span>
-            <div class="segment" id="tr-beams-seg" role="radiogroup" aria-label="Quality">
-              <button type="button" class="segment-btn" data-beams="1">Fast</button>
-              <button type="button" class="segment-btn active" data-beams="4">Balanced</button>
-              <button type="button" class="segment-btn" data-beams="8">Best</button>
+            <div class="segment" id="tr-beams-seg" role="radiogroup" aria-label="Translation quality">
+              <button type="button" class="segment-btn" role="radio" aria-checked="false" data-beams="1" title="Beam width 1">Fast</button>
+              <button type="button" class="segment-btn active" role="radio" aria-checked="true" data-beams="4" title="Beam width 4">Balanced</button>
+              <button type="button" class="segment-btn" role="radio" aria-checked="false" data-beams="8" title="Beam width 8">Best</button>
             </div>
           </div>
           <div class="stage-foot-right">
-            <span id="tr-form-status" class="section-meta"></span>
-            <button type="submit" id="tr-submit" class="btn btn-primary btn-lg">Translate</button>
+            <span id="tr-form-status" class="section-meta" role="status" aria-live="polite"></span>
+            <button type="submit" id="tr-submit" class="btn btn-primary btn-lg" disabled>Translate</button>
           </div>
         </div>
       </form>
 
       <audio id="tr-tts-audio" hidden></audio>
       <details id="tr-segments-box" class="calm-details" hidden>
-        <summary>Sentence breakdown (<span id="tr-segments-count">0</span>)</summary>
-        <ol id="tr-segments-list" class="ledger-list" style="margin-top:12px"></ol>
+        <summary><span>Sentence breakdown (<span id="tr-segments-count">0</span>)</span></summary>
+        <ol id="tr-segments-list" class="ledger-list"></ol>
       </details>
 
       <details class="calm-details">
-        <summary>Recent translations (<span id="tr-history-count">0</span>)</summary>
-        <ol id="tr-history-list" class="ledger-list" style="margin-top:14px"></ol>
+        <summary><span>Recent translations (<span id="tr-history-count">—</span>)</span></summary>
+        <ol id="tr-history-list" class="ledger-list">
+          <li class="ledger-row" aria-hidden="true"><span class="skeleton skeleton-line" style="width:65%;height:14px"></span><span class="skeleton skeleton-line" style="width:48px;height:14px"></span></li>
+        </ol>
       </details>
       <details id="tr-errors-box" class="calm-details" hidden>
-        <summary>Errors (<span id="tr-errors-count">0</span>)</summary>
-        <ol id="tr-errors-list" class="ledger-list" style="margin-top:12px"></ol>
+        <summary><span>Errors (<span id="tr-errors-count">0</span>)</span></summary>
+        <ol id="tr-errors-list" class="ledger-list"></ol>
       </details>
     </section>
   </main>
 
-  <!-- Toast Stack -->
-  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
-
-  <!-- Quiet Floating Logs Trigger -->
-  <button type="button" id="logs-fab" class="logs-fab" aria-expanded="false">Logs</button>
+  <!-- Toast Stack (bottom-center, clears logs drawer dynamically) -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
 
   <!-- Expandable Logs Drawer -->
   <section id="logs-dock" class="logs-dock collapsed" aria-label="Live server logs">
-    <div id="logs-resize" class="logs-resize" role="separator" aria-orientation="horizontal" aria-label="Resize logs"></div>
+    <div id="logs-resize" class="logs-resize" role="separator" aria-orientation="horizontal" aria-label="Resize logs" tabindex="0"></div>
     <div class="logs-bar">
       <div class="logs-bar-left">
         <span class="logs-title">Logs</span>
-        <span id="logs-conn" class="logs-conn">Connecting…</span>
+        <span id="logs-conn" class="logs-conn" role="status" aria-live="polite">Connecting…</span>
       </div>
       <div class="logs-controls">
         <select id="logs-filter" aria-label="Filter log source">
@@ -529,13 +697,13 @@
           <option value="server">Server</option>
         </select>
         <input id="logs-search" type="search" placeholder="Filter…" aria-label="Filter log text">
-        <button type="button" id="logs-pause">Pause</button>
+        <button type="button" id="logs-pause" aria-pressed="false">Pause</button>
         <button type="button" id="logs-clear">Clear</button>
-        <button type="button" id="logs-save">Save</button>
+        <button type="button" id="logs-save" disabled>Save</button>
         <button type="button" id="logs-toggle">Close</button>
       </div>
     </div>
-    <div id="logs-body" class="logs-body" tabindex="0"></div>
+    <div id="logs-body" class="logs-body" role="log" aria-live="polite" tabindex="0"></div>
   </section>
 </body>
 </html>

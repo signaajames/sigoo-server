@@ -23,6 +23,15 @@ MAX_UPLOAD = 12 * 1024 * 1024
 TERMINAL = {'completed', 'failed', 'cancelled'}
 
 
+def _to_pinyin(text: str) -> str:
+    try:
+        from pypinyin import Style, pinyin
+    except ImportError:
+        return ''
+    syllables = [item[0] for item in pinyin(text, style=Style.TONE, errors='ignore') if item and item[0].strip()]
+    return ' '.join(syllables)
+
+
 @dataclass
 class Job:
     id: str
@@ -93,9 +102,12 @@ class KaldiService:
     def snapshot(self, job):
         with self.lock:
             waiting = [j.id for j in self.jobs.values() if j.status == 'queued']
+            tx = (job.result or {}).get('transcription') if isinstance(job.result, dict) else None
             return dict(id=job.id, status=job.status, stage=job.stage, mode=job.mode,
                         phrase_id=job.reference['id'] if job.reference else None,
                         expected_text=job.reference['chinese'] if job.reference else None,
+                        transcript_text=tx.get('text') if isinstance(tx, dict) else None,
+                        transcript_pinyin=tx.get('pinyin') if isinstance(tx, dict) else None,
                         created_at=job.created_at,
                         queue_position=waiting.index(job.id) + 1 if job.id in waiting else 0,
                         elapsed_seconds=round((job.finished or time.monotonic()) - (job.started or job.submitted), 3),
@@ -109,7 +121,12 @@ class KaldiService:
         # Called under the lock; active jobs and in-flight downloads are never removed.
         now = time.monotonic()
         finished = sorted((j for j in self.jobs.values() if j.status in TERMINAL), key=lambda j: j.finished or 0)
-        sizes = {j.id: sum(p.stat().st_size for p in j.folder.iterdir() if p.is_file()) for j in finished}
+        sizes = {}
+        for j in finished:
+            try:
+                sizes[j.id] = sum(p.stat().st_size for p in j.folder.iterdir() if p.is_file())
+            except OSError:
+                sizes[j.id] = 0
         total = sum(sizes.values())
         count = len(finished)
         for job in finished:
@@ -153,6 +170,12 @@ class KaldiService:
                     result = self.engine.execute(job, progress)
                     if job.cancel.is_set():
                         raise Cancelled('Analysis cancelled')
+                    if isinstance(result.get('transcription'), dict) and result['transcription'].get('text'):
+                        tx_text = result['transcription']['text'].strip()
+                        if tx_text and not result['transcription'].get('pinyin'):
+                            tx_pinyin = _to_pinyin(tx_text)
+                            if tx_pinyin:
+                                result['transcription']['pinyin'] = tx_pinyin
                     result.update(schema_version=1, job_id=job.id, created_at=job.created_at,
                                   queue_seconds=round(job.started - job.submitted, 4),
                                   retention_seconds=self.retention_seconds,
@@ -162,13 +185,16 @@ class KaldiService:
                         job.result, job.status, job.stage = result, 'completed', 'completed'
                         self.completed += 1
                 except Cancelled as error:
-                    job.status, job.stage, job.error = 'cancelled', 'cancelled', str(error)
+                    with self.lock:
+                        job.status, job.stage, job.error = 'cancelled', 'cancelled', str(error)
                 except Exception as error:
-                    job.error = str(error)[:1200]
-                    job.error_status = 422 if isinstance(error, InputError) else 500
-                    job.status = job.stage = 'failed'
-                    self.failed += 1
-                    self.hub.publish(job.error, source='kaldi', level='ERROR', job_id=job.id)
+                    err_msg = str(error)[:1200]
+                    with self.lock:
+                        job.error = err_msg
+                        job.error_status = 422 if isinstance(error, InputError) else 500
+                        job.status = job.stage = 'failed'
+                        self.failed += 1
+                    self.hub.publish(err_msg, source='kaldi', level='ERROR', job_id=job.id)
                 finally:
                     with self.lock:
                         job.finished = self.last_used = time.monotonic()
@@ -276,6 +302,8 @@ def add_kaldi_routes(app):
                 raise HTTPException(422, 'A reference is used only in score or both mode')
             if not text or not text.strip() or len(text) > 100 or not phones or not 1 <= len(phones.split()) <= 100:
                 raise HTTPException(422, 'Custom scoring requires text (1–100 characters) and explicit phones (1–100 model symbols)')
+            if not service().engine.ready():
+                raise HTTPException(503, 'Kaldi model or engine is not installed yet')
             service().engine.load_symbols()
             invalid = [p for p in phones.split() if p not in service().engine.phone_ids or service().engine.phone_ids[p] in (0, 1, 2)]
             if invalid:

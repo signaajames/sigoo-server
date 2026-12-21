@@ -98,7 +98,7 @@ class SpeechRequest(BaseModel):
         if not VOICES:
             refresh_voices()
         if not VOICES:
-            raise ValueError('Kokoro voice packs are not downloaded yet; install Kokoro from the Setup tab.')
+            raise ValueError('Kokoro voice packs are not downloaded yet; install Kokoro in Models.')
         for voice in VOICES:
             if value.strip().lower() == voice['id'].lower():
                 return voice['id']
@@ -106,10 +106,8 @@ class SpeechRequest(BaseModel):
 
 
 def load_model():
-    if not shutil.which('ffmpeg'):
-        raise RuntimeError('ffmpeg is required for MP3 output')
     if not (kokoro_tts.MODEL_DIR / kokoro_tts.CHECKPOINT).exists():
-        raise RuntimeError('Missing local checkpoint: model-kokoro-zh/; download Kokoro from the Setup tab.')
+        raise RuntimeError('Missing local checkpoint: model-kokoro-zh/; download Kokoro in Models.')
     return kokoro_tts.KokoroSpeech()
 
 
@@ -118,6 +116,8 @@ def encode_audio(wave, sample_rate, format):
     sf.write(buffer, wave, sample_rate, format='FLAC' if format == 'flac' else 'WAV', subtype='PCM_16')
     if format != 'mp3':
         return buffer.getvalue()
+    if not shutil.which('ffmpeg'):
+        raise RuntimeError('ffmpeg is required for MP3 output')
     return subprocess.run(
         ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-i', 'pipe:0',
          '-codec:a', 'libmp3lame', '-b:a', '96k', '-f', 'mp3', 'pipe:1'],
@@ -410,7 +410,7 @@ def create_app(model_loader=ProcessModel, idle_timeout=30 * 60, kaldi_factory=Ka
         if client_url and not sys_info['network']['primary_lan_url']:
             sys_info['network']['primary_lan_url'] = client_url
         capabilities = {
-            'pronunciation': bool(by_id['kokoro']['installed'] and sys_info['tools']['ffmpeg']),
+            'pronunciation': bool(by_id['kokoro']['installed']),
             'speaking': bool(by_id['kaldi_model']['installed'] and by_id['kaldi_engine']['installed'] and sys_info['tools']['ffmpeg']),
             'translation': bool(by_id['nllb']['installed']),
         }
@@ -465,33 +465,41 @@ def create_app(model_loader=ProcessModel, idle_timeout=30 * 60, kaldi_factory=Ka
         checks = [
             {
                 'id': 'server',
-                'label': 'HTTP server reachable',
+                'label': 'Server reachable',
                 'ok': True,
                 'detail': status['client_server_url'] or status['system']['network']['local_url'],
             },
             {
                 'id': 'ffmpeg',
-                'label': 'FFmpeg audio encoder',
+                'label': 'Audio encoder (FFmpeg)',
                 'ok': bool(tools['ffmpeg']),
-                'detail': 'Available on PATH' if tools['ffmpeg'] else 'Missing — install ffmpeg for MP3 & Kaldi audio',
+                'detail': 'Installed' if tools['ffmpeg'] else 'Missing — needed for MP3 output and audio uploads',
             },
             {
                 'id': 'tts',
-                'label': 'Sigoo Pronunciation (/tts)',
-                'ok': bool(by_id['kokoro']['installed'] and tools['ffmpeg']),
-                'detail': f"{len(VOICES)} voices ready (default zf_001)" if by_id['kokoro']['installed'] else 'Download Kokoro-82M in Models & Setup',
+                'label': 'Speech synthesis',
+                'ok': bool(by_id['kokoro']['installed'] and VOICES),
+                'detail': (
+                    f"{len(VOICES)} voices ready (FLAC/WAV only — install FFmpeg for MP3)" if (by_id['kokoro']['installed'] and VOICES and not tools['ffmpeg'])
+                    else f"{len(VOICES)} voices ready" if (by_id['kokoro']['installed'] and VOICES)
+                    else 'Download Kokoro-82M in Models'
+                ),
             },
             {
                 'id': 'kaldi',
-                'label': 'Sigoo Speaking & Voice Search (/kaldi/score)',
+                'label': 'Pronunciation & voice search',
                 'ok': bool(app.state.kaldi.engine.ready() and tools['ffmpeg']),
-                'detail': 'Native CPU engine & Mandarin model ready' if app.state.kaldi.engine.ready() else 'Install Kaldi model and engine in Models & Setup',
+                'detail': (
+                    'Needs FFmpeg' if (app.state.kaldi.engine.ready() and not tools['ffmpeg'])
+                    else 'Ready' if app.state.kaldi.engine.ready()
+                    else 'Finish Kaldi setup in Models'
+                ),
             },
             {
                 'id': 'translation',
-                'label': 'Sigoo Fallback Translation (/translate)',
+                'label': 'Offline translation',
                 'ok': bool(by_id['nllb']['installed']),
-                'detail': f"{len(translation.language_codes())} languages ready" if by_id['nllb']['installed'] else 'Download NLLB-200 600M in Models & Setup',
+                'detail': f"{len(translation.language_codes())} languages ready" if by_id['nllb']['installed'] else 'Download NLLB-200 in Models',
             },
         ]
         return {'ok': all(c['ok'] for c in checks[:3]), 'all_ready': all(c['ok'] for c in checks), 'checks': checks}
@@ -516,7 +524,8 @@ def create_app(model_loader=ProcessModel, idle_timeout=30 * 60, kaldi_factory=Ka
     async def live_events(request: Request, after: int = 0, source: str | None = None, job_id: str | None = None):
         """Real-time server/Kokoro/Kaldi/translation/setup logs and job progress; replays retained events on reconnect."""
         try:
-            cursor = int(request.headers.get('last-event-id', after))
+            raw_cursor = request.headers.get('last-event-id')
+            cursor = int(raw_cursor) if raw_cursor is not None and raw_cursor.strip() != '' else after
         except (TypeError, ValueError):
             raise HTTPException(422, 'Invalid event cursor') from None
         if source not in (None, 'kaldi', 'kokoro', 'translation', 'setup', 'server') or cursor < 0:
@@ -573,6 +582,8 @@ def create_app(model_loader=ProcessModel, idle_timeout=30 * 60, kaldi_factory=Ka
 
     @app.post('/tts', responses={200: {'content': {'audio/mpeg': {}, 'audio/flac': {}, 'audio/wav': {}}}})
     def speech(request: SpeechRequest):
+        if request.format == 'mp3' and not shutil.which('ffmpeg'):
+            raise HTTPException(503, 'FFmpeg is required for MP3 output; use format wav or flac, or install FFmpeg.')
         try:
             with turn(request.voice, text=request.text) as ticket:
                 try:

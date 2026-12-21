@@ -23,10 +23,14 @@ class EventHub:
 
     def publish(self, message='', *, source='server', level='INFO', kind='log', job_id=None, **data):
         with self.lock:
+            if self.closed and kind != 'shutdown':
+                return None
             self.sequence += 1
+            reserved = ('id', 'timestamp', 'source', 'level', 'type', 'message', 'job_id')
+            extra = {k: v for k, v in data.items() if k not in reserved}
             event = dict(id=self.sequence, timestamp=datetime.now(timezone.utc).isoformat(),
                          source=source, level=level, type=kind, message=str(message)[:2400],
-                         job_id=job_id, **data)
+                         job_id=job_id, **extra)
             self.events.append(event)
             for loop, queue in tuple(self.subscribers):
                 def deliver(queue=queue, event=event):
@@ -88,7 +92,12 @@ class HubLogHandler(logging.Handler):
         self.hub = hub
 
     def emit(self, record):
-        source = 'kokoro' if record.name in ('kokoro-server', 'model_worker') else 'server'
+        if record.name == 'translation':
+            source = 'translation'
+        elif record.name in ('kokoro-server', 'model_worker'):
+            source = 'kokoro'
+        else:
+            source = 'server'
         try:
             message = self.format(record)
             self.hub.publish(message, source=source, level=record.levelname)
